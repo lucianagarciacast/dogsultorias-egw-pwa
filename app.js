@@ -1,6 +1,6 @@
 const CONFIG = {
   // Reemplazá esta URL por la URL de tu implementación de Google Apps Script cuando la publiques
-  APPS_SCRIPT_URL: 'TU_URL_DE_GOOGLE_APPS_SCRIPT_AQUI',
+  APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
   STORAGE_KEY: 'dogsultorias_egw_data_v1'
 };
 
