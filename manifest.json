@@ -1,0 +1,11 @@
+{
+  "name": "Dogsultorias EGW - Gestión Veterinaria",
+  "short_name": "Dogsultorias EGW",
+  "description": "PWA de agendamiento, centralización de clientes y registro de trabajos veterinarios para el Dr. Ernesto García.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F5F5F5",
+  "theme_color": "#E44332",
+  "orientation": "portrait",
+  "lang": "es-PY"
+}
