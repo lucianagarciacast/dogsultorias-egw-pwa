@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es-PY">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dogsultorias EGW — Gestión Veterinaria</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#E44332" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-top">
+      <div>
+        <div class="brand-title">Dogsultorias EGW</div>
+        <div class="brand-subtitle">Dr. Ernesto García — Consultoría Veterinaria</div>
+      </div>
+      <button id="syncStatusBtn" class="status-pill" type="button" title="Estado de conexión y sincronización">
+        <span class="status-dot"></span>
+        <span id="syncStatusText">En línea</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- Sección 1: Inicio / Hoy -->
+    <section id="view-hoy" class="section-view active">
+      <div class="card">
+        <h2 class="card-title">Resumen del día</h2>
+        <p>Bienvenido, Dr. Ernesto García. Acá verás tus citas del día, recordatorios y pendientes por sincronizar.</p>
+      </div>
+      <div class="card">
+        <h3 class="card-title">Notificaciones y recordatorios</h3>
+        <p id="notificacionesResumen">Sin notificaciones pendientes por ahora.</p>
+      </div>
+    </section>
+
+    <!-- Sección 2: Agenda -->
+    <section id="view-agenda" class="section-view">
+      <div class="card">
+        <h2 class="card-title">Agendamiento de citas</h2>
+        <div id="agendaError" class="alert-error"></div>
+        <form id="formCita">
+          <div class="form-group">
+            <label for="citaFecha">Fecha</label>
+            <input id="citaFecha" class="form-control" type="date" required />
+          </div>
+          <div class="form-group">
+            <label for="citaInicio">Hora de inicio</label>
+            <input id="citaInicio" class="form-control" type="time" required />
+          </div>
+          <div class="form-group">
+            <label for="citaFin">Hora de fin</label>
+            <input id="citaFin" class="form-control" type="time" required />
+          </div>
+          <div class="form-group">
+            <label for="citaCliente">Cliente / Estancia</label>
+            <input id="citaCliente" class="form-control" type="text" placeholder="Ej. Estancia Santa Clara" required />
+          </div>
+          <div class="form-group">
+            <label for="citaServicio">Tipo de trabajo</label>
+            <select id="citaServicio" class="form-control">
+              <option value="Inseminación">Inseminación</option>
+              <option value="Exámenes andrológicos a toros">Exámenes andrológicos a toros</option>
+              <option value="Ecografías">Ecografías</option>
+              <option value="Palpación">Palpación</option>
+              <option value="Selección de hembras">Selección de hembras</option>
+              <option value="Selección de toros">Selección de toros</option>
+              <option value="Consultoría general">Consultoría general</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" type="submit">Guardar cita</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Citas programadas</h3>
+        <div id="listaCitas">No hay citas cargadas todavía.</div>
+      </div>
+    </section>
+
+    <!-- Sección 3: Clientes -->
+    <section id="view-clientes" class="section-view">
+      <div class="card">
+        <h2 class="card-title">Base de clientes</h2>
+        <form id="formCliente">
+          <div class="form-group">
+            <label for="clienteNombre">Nombre del productor o estancia</label>
+            <input id="clienteNombre" class="form-control" type="text" required />
+          </div>
+          <div class="form-group">
+            <label for="clienteTelefono">Teléfono / contacto</label>
+            <input id="clienteTelefono" class="form-control" type="text" />
+          </div>
+          <div class="form-group">
+            <label for="clienteUbicacion">Ubicación / campo</label>
+            <input id="clienteUbicacion" class="form-control" type="text" />
+          </div>
+          <div class="form-group">
+            <label for="clienteObjetivo">Objetivo productivo</label>
+            <input id="clienteObjetivo" class="form-control" type="text" placeholder="Ej. Cría, recría, genética" />
+          </div>
+          <button class="btn btn-primary" type="submit">Guardar cliente</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Clientes registrados</h3>
+        <div id="listaClientes">No hay clientes cargados todavía.</div>
+      </div>
+    </section>
+
+    <!-- Sección 4: Trabajos -->
+    <section id="view-trabajos" class="section-view">
+      <div class="card">
+        <h2 class="card-title">Registro de trabajos realizados</h2>
+        <form id="formTrabajo">
+          <div class="form-group">
+            <label for="trabajoFecha">Fecha</label>
+            <input id="trabajoFecha" class="form-control" type="date" required />
+          </div>
+          <div class="form-group">
+            <label for="trabajoCliente">Cliente / Estancia</label>
+            <input id="trabajoCliente" class="form-control" type="text" required />
+          </div>
+          <div class="form-group">
+            <label for="trabajoTipo">Tipo de trabajo</label>
+            <select id="trabajoTipo" class="form-control">
+              <option value="Inseminación">Inseminación</option>
+              <option value="Exámenes andrológicos a toros">Exámenes andrológicos a toros</option>
+              <option value="Ecografías">Ecografías</option>
+              <option value="Palpación">Palpación</option>
+              <option value="Selección de hembras">Selección de hembras</option>
+              <option value="Selección de toros">Selección de toros</option>
+              <option value="Consultoría general">Consultoría general</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="trabajoHallazgos">Hallazgos / detalles</label>
+            <textarea id="trabajoHallazgos" class="form-control" rows="3"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="trabajoInsumos">Insumos utilizados</label>
+            <input id="trabajoInsumos" class="form-control" type="text" />
+          </div>
+          <button class="btn btn-primary" type="submit">Registrar trabajo</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Historial de trabajos</h3>
+        <div id="listaTrabajos">No hay trabajos registrados todavía.</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Barra de navegación inferior FIJA -->
+  <nav class="bottom-nav" aria-label="Navegación principal">
+    <button class="nav-btn active" data-target="view-hoy" type="button">Inicio / Hoy</button>
+    <button class="nav-btn" data-target="view-agenda" type="button">Agenda</button>
+    <button class="nav-btn" data-target="view-clientes" type="button">Clientes</button>
+    <button class="nav-btn" data-target="view-trabajos" type="button">Trabajos</button>
+  </nav>
+
+  <script src="./app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
