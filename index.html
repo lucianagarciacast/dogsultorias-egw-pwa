@@ -3,71 +3,113 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dogsultorias EGW — Gestión Veterinaria</title>
+  <title>Dogsultorias EGW — Prototipo PWA</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#E44332" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <div class="review-banner">
+    PROTOTIPO PARA REVISIÓN — DR. ERNESTO GARCÍA (CUENTA ÚNICA · MODO OFFLINE / NUBE)
+  </div>
+
   <header class="app-header">
     <div class="header-top">
-      <div>
-        <div class="brand-title">Dogsultorias EGW</div>
-        <div class="brand-subtitle">Dr. Ernesto García — Consultoría Veterinaria</div>
+      <div class="brand-box">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 36 36" fill="none">
+            <path d="M9 9C6 9 4 12 5 15C6 18 9 18 10 16" stroke="#E44332" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M27 9C30 9 32 12 31 15C30 18 27 18 26 16" stroke="#E44332" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M10 12C10 8 26 8 26 12L24 25L18 30L12 25L10 12Z" stroke="#000000" stroke-width="2.4" fill="#FFFFFF"/>
+            <circle cx="15" cy="18" r="1.5" fill="#4A4A4A"/>
+            <circle cx="21" cy="18" r="1.5" fill="#4A4A4A"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Dogsultorias EGW</div>
+          <div class="brand-subtitle">Dr. Ernesto García — Consultoría Veterinaria</div>
+        </div>
       </div>
-      <button id="syncStatusBtn" class="status-pill" type="button" title="Estado de conexión y sincronización">
-        <span class="status-dot"></span>
-        <span id="syncStatusText">En línea</span>
-      </button>
+
+      <div class="header-actions">
+        <button id="syncStatusBtn" class="status-pill" type="button" title="Cambiar o revisar estado de conexión">
+          <span class="status-dot"></span>
+          <span id="syncStatusText">En línea</span>
+        </button>
+        <button id="btnSyncNow" class="btn-sync-top" type="button">Sincronizar</button>
+      </div>
     </div>
   </header>
 
   <main class="app-main">
-    <!-- Sección 1: Inicio / Hoy -->
+    <!-- Inicio / Hoy -->
     <section id="view-hoy" class="section-view active">
-      <div class="card">
-        <h2 class="card-title">Resumen del día</h2>
-        <p>Bienvenido, Dr. Ernesto García. Acá verás tus citas del día, recordatorios y pendientes por sincronizar.</p>
+      <div class="card accent-coral">
+        <h2 class="card-title">Inicio / Hoy — Resumen operativo</h2>
+        <p>Vista general del día para el <strong>Dr. Ernesto García</strong>. Agendá citas sin solapamientos, centralizá clientes y registrá los 7 trabajos de campo con guardado <em>offline</em> y sincronización a Google Sheets.</p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">Citas agendadas</div>
+            <div id="statCitas" class="stat-value">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Clientes / Estancias</div>
+            <div id="statClientes" class="stat-value">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Trabajos registrados</div>
+            <div id="statTrabajos" class="stat-value">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Pendientes de sync</div>
+            <div id="statPendientes" class="stat-value">0</div>
+          </div>
+        </div>
       </div>
+
       <div class="card">
         <h3 class="card-title">Notificaciones y recordatorios</h3>
-        <p id="notificacionesResumen">Sin notificaciones pendientes por ahora.</p>
+        <p id="notificacionesResumen">Sin alertas pendientes por el momento.</p>
       </div>
     </section>
 
-    <!-- Sección 2: Agenda -->
+    <!-- Agenda -->
     <section id="view-agenda" class="section-view">
-      <div class="card">
-        <h2 class="card-title">Agendamiento de citas</h2>
+      <div class="card accent-coral">
+        <h2 class="card-title">Agenda y validación anti-solapamiento</h2>
         <div id="agendaError" class="alert-error"></div>
         <form id="formCita">
-          <div class="form-group">
-            <label for="citaFecha">Fecha</label>
-            <input id="citaFecha" class="form-control" type="date" required />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="citaFecha">Fecha</label>
+              <input id="citaFecha" class="form-control" type="date" required />
+            </div>
+            <div class="form-group">
+              <label for="citaInicio">Hora de inicio</label>
+              <input id="citaInicio" class="form-control" type="time" required />
+            </div>
+            <div class="form-group">
+              <label for="citaFin">Hora de fin</label>
+              <input id="citaFin" class="form-control" type="time" required />
+            </div>
           </div>
-          <div class="form-group">
-            <label for="citaInicio">Hora de inicio</label>
-            <input id="citaInicio" class="form-control" type="time" required />
-          </div>
-          <div class="form-group">
-            <label for="citaFin">Hora de fin</label>
-            <input id="citaFin" class="form-control" type="time" required />
-          </div>
-          <div class="form-group">
-            <label for="citaCliente">Cliente / Estancia</label>
-            <input id="citaCliente" class="form-control" type="text" placeholder="Ej. Estancia Santa Clara" required />
-          </div>
-          <div class="form-group">
-            <label for="citaServicio">Tipo de trabajo</label>
-            <select id="citaServicio" class="form-control">
-              <option value="Inseminación">Inseminación</option>
-              <option value="Exámenes andrológicos a toros">Exámenes andrológicos a toros</option>
-              <option value="Ecografías">Ecografías</option>
-              <option value="Palpación">Palpación</option>
-              <option value="Selección de hembras">Selección de hembras</option>
-              <option value="Selección de toros">Selección de toros</option>
-              <option value="Consultoría general">Consultoría general</option>
-            </select>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="citaCliente">Cliente / Estancia</label>
+              <input id="citaCliente" class="form-control" type="text" placeholder="Ej. Estancia Santa Clara" required />
+            </div>
+            <div class="form-group">
+              <label for="citaServicio">Tipo de trabajo</label>
+              <select id="citaServicio" class="form-control">
+                <option value="Inseminación">Inseminación</option>
+                <option value="Exámenes andrológicos a toros">Exámenes andrológicos a toros</option>
+                <option value="Ecografías">Ecografías</option>
+                <option value="Palpación">Palpación</option>
+                <option value="Selección de hembras">Selección de hembras</option>
+                <option value="Selección de toros">Selección de toros</option>
+                <option value="Consultoría general">Consultoría general</option>
+              </select>
+            </div>
           </div>
           <button class="btn btn-primary" type="submit">Guardar cita</button>
         </form>
@@ -79,26 +121,30 @@
       </div>
     </section>
 
-    <!-- Sección 3: Clientes -->
+    <!-- Clientes -->
     <section id="view-clientes" class="section-view">
-      <div class="card">
-        <h2 class="card-title">Base de clientes</h2>
+      <div class="card accent-coral">
+        <h2 class="card-title">Base centralizada de clientes</h2>
         <form id="formCliente">
-          <div class="form-group">
-            <label for="clienteNombre">Nombre del productor o estancia</label>
-            <input id="clienteNombre" class="form-control" type="text" required />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="clienteNombre">Nombre del productor o estancia</label>
+              <input id="clienteNombre" class="form-control" type="text" required />
+            </div>
+            <div class="form-group">
+              <label for="clienteTelefono">Teléfono / contacto</label>
+              <input id="clienteTelefono" class="form-control" type="text" />
+            </div>
           </div>
-          <div class="form-group">
-            <label for="clienteTelefono">Teléfono / contacto</label>
-            <input id="clienteTelefono" class="form-control" type="text" />
-          </div>
-          <div class="form-group">
-            <label for="clienteUbicacion">Ubicación / campo</label>
-            <input id="clienteUbicacion" class="form-control" type="text" />
-          </div>
-          <div class="form-group">
-            <label for="clienteObjetivo">Objetivo productivo</label>
-            <input id="clienteObjetivo" class="form-control" type="text" placeholder="Ej. Cría, recría, genética" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="clienteUbicacion">Ubicación / campo</label>
+              <input id="clienteUbicacion" class="form-control" type="text" />
+            </div>
+            <div class="form-group">
+              <label for="clienteObjetivo">Objetivo productivo</label>
+              <input id="clienteObjetivo" class="form-control" type="text" placeholder="Ej. Cría, recría, genética" />
+            </div>
           </div>
           <button class="btn btn-primary" type="submit">Guardar cliente</button>
         </form>
@@ -110,30 +156,32 @@
       </div>
     </section>
 
-    <!-- Sección 4: Trabajos -->
+    <!-- Trabajos -->
     <section id="view-trabajos" class="section-view">
-      <div class="card">
-        <h2 class="card-title">Registro de trabajos realizados</h2>
+      <div class="card accent-coral">
+        <h2 class="card-title">Registro de trabajos (7 servicios)</h2>
         <form id="formTrabajo">
-          <div class="form-group">
-            <label for="trabajoFecha">Fecha</label>
-            <input id="trabajoFecha" class="form-control" type="date" required />
-          </div>
-          <div class="form-group">
-            <label for="trabajoCliente">Cliente / Estancia</label>
-            <input id="trabajoCliente" class="form-control" type="text" required />
-          </div>
-          <div class="form-group">
-            <label for="trabajoTipo">Tipo de trabajo</label>
-            <select id="trabajoTipo" class="form-control">
-              <option value="Inseminación">Inseminación</option>
-              <option value="Exámenes andrológicos a toros">Exámenes andrológicos a toros</option>
-              <option value="Ecografías">Ecografías</option>
-              <option value="Palpación">Palpación</option>
-              <option value="Selección de hembras">Selección de hembras</option>
-              <option value="Selección de toros">Selección de toros</option>
-              <option value="Consultoría general">Consultoría general</option>
-            </select>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="trabajoFecha">Fecha</label>
+              <input id="trabajoFecha" class="form-control" type="date" required />
+            </div>
+            <div class="form-group">
+              <label for="trabajoCliente">Cliente / Estancia</label>
+              <input id="trabajoCliente" class="form-control" type="text" required />
+            </div>
+            <div class="form-group">
+              <label for="trabajoTipo">Tipo de trabajo</label>
+              <select id="trabajoTipo" class="form-control">
+                <option value="Inseminación">Inseminación</option>
+                <option value="Exámenes andrológicos a toros">Exámenes andrológicos a toros</option>
+                <option value="Ecografías">Ecografías</option>
+                <option value="Palpación">Palpación</option>
+                <option value="Selección de hembras">Selección de hembras</option>
+                <option value="Selección de toros">Selección de toros</option>
+                <option value="Consultoría general">Consultoría general</option>
+              </select>
+            </div>
           </div>
           <div class="form-group">
             <label for="trabajoHallazgos">Hallazgos / detalles</label>
