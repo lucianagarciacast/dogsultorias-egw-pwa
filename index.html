@@ -102,6 +102,7 @@
 
   <button id="fabNuevaCita" class="fab-btn" type="button" title="Nueva cita" aria-label="Nueva cita">+</button>
 
+  <!-- Modal: Crear / Editar Cita -->
   <div id="modalCita" class="modal-backdrop">
     <div class="modal-card">
       <div class="section-header">
@@ -169,14 +170,36 @@
         <div class="field">
           <label for="citaServicio">Servicio</label>
           <select id="citaServicio" class="select">
-            <option value="Inseminación">Inseminación</option>
-            <option value="Exámenes andrológicos a toros">Exámenes andrológicos a toros</option>
-            <option value="Ecografías">Ecografías</option>
-            <option value="Palpación">Palpación</option>
-            <option value="Selección de hembras">Selección de hembras</option>
-            <option value="Selección de toros">Selección de toros</option>
-            <option value="Consultoría general">Consultoría general</option>
+            <optgroup label="Hembras">
+              <option value="GDR (selección de hembras)">GDR (selección de hembras)</option>
+              <option value="D0 IATF">D0 IATF</option>
+              <option value="D8 IATF">D8 IATF</option>
+              <option value="IATF">IATF</option>
+              <option value="Aspiración folicular">Aspiración folicular</option>
+              <option value="FIV">FIV</option>
+              <option value="TETF receptoras (Transferencia de embriones a tiempo fijo)">TETF receptoras (Transferencia de embriones a tiempo fijo)</option>
+              <option value="Super ovulación de donantes">Super ovulación de donantes</option>
+              <option value="Selección de donantes">Selección de donantes</option>
+              <option value="Selección de receptoras">Selección de receptoras</option>
+            </optgroup>
+            <optgroup label="Toros">
+              <option value="Selección toros jóvenes">Selección toros jóvenes</option>
+              <option value="Andrología">Andrología</option>
+              <option value="Colecta para congelamiento con VA">Colecta para congelamiento con VA</option>
+              <option value="Colecta para congelamiento con vaca">Colecta para congelamiento con vaca</option>
+            </optgroup>
+            <optgroup label="Otros servicios y general">
+              <option value="Ecografías">Ecografías</option>
+              <option value="Palpación">Palpación</option>
+              <option value="Consultoría general">Consultoría general</option>
+              <option value="__MANUAL__">Otro (escribir manualmente)</option>
+            </optgroup>
           </select>
+        </div>
+
+        <div id="citaServicioManualBox" class="field" style="display:none;">
+          <label for="citaServicioManual">Escribir servicio manualmente</label>
+          <input id="citaServicioManual" class="input" type="text" placeholder="Ej. Diagnóstico sanitario, control de peso..." />
         </div>
 
         <div class="field">
@@ -202,6 +225,7 @@
     </div>
   </div>
 
+  <!-- Modal: Nuevo / Editar Cliente -->
   <div id="modalCliente" class="modal-backdrop">
     <div class="modal-card">
       <div class="section-header">
@@ -243,6 +267,7 @@
     </div>
   </div>
 
+  <!-- Modal: Registrar Trabajo -->
   <div id="modalTrabajo" class="modal-backdrop">
     <div class="modal-card">
       <div class="section-header">
@@ -265,15 +290,37 @@
           <div class="field">
             <label for="trabajoTipo">Tipo de trabajo</label>
             <select id="trabajoTipo" class="select">
-              <option value="Inseminación">Inseminación</option>
-              <option value="Exámenes andrológicos a toros">Exámenes andrológicos a toros</option>
-              <option value="Ecografías">Ecografías</option>
-              <option value="Palpación">Palpación</option>
-              <option value="Selección de hembras">Selección de hembras</option>
-              <option value="Selección de toros">Selección de toros</option>
-              <option value="Consultoría general">Consultoría general</option>
+              <optgroup label="Hembras">
+                <option value="GDR (selección de hembras)">GDR (selección de hembras)</option>
+                <option value="D0 IATF">D0 IATF</option>
+                <option value="D8 IATF">D8 IATF</option>
+                <option value="IATF">IATF</option>
+                <option value="Aspiración folicular">Aspiración folicular</option>
+                <option value="FIV">FIV</option>
+                <option value="TETF receptoras (Transferencia de embriones a tiempo fijo)">TETF receptoras (Transferencia de embriones a tiempo fijo)</option>
+                <option value="Super ovulación de donantes">Super ovulación de donantes</option>
+                <option value="Selección de donantes">Selección de donantes</option>
+                <option value="Selección de receptoras">Selección de receptoras</option>
+              </optgroup>
+              <optgroup label="Toros">
+                <option value="Selección toros jóvenes">Selección toros jóvenes</option>
+                <option value="Andrología">Andrología</option>
+                <option value="Colecta para congelamiento con VA">Colecta para congelamiento con VA</option>
+                <option value="Colecta para congelamiento con vaca">Colecta para congelamiento con vaca</option>
+              </optgroup>
+              <optgroup label="Otros trabajos y general">
+                <option value="Ecografías">Ecografías</option>
+                <option value="Palpación">Palpación</option>
+                <option value="Consultoría general">Consultoría general</option>
+                <option value="__MANUAL__">Otro (escribir manualmente)</option>
+              </optgroup>
             </select>
           </div>
+        </div>
+
+        <div id="trabajoTipoManualBox" class="field" style="display:none;">
+          <label for="trabajoTipoManual">Escribir tipo de trabajo manualmente</label>
+          <input id="trabajoTipoManual" class="input" type="text" placeholder="Ej. Revisión clínica puntual, desparasitación..." />
         </div>
 
         <div id="camposDinamicosTrabajo" class="dynamic-box"></div>
