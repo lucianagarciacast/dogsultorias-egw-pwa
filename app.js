@@ -1,6 +1,6 @@
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
-  STORAGE_KEY: 'dogsultorias_egw_multidevice_v1'
+  STORAGE_KEY: 'dogsultorias_egw_v5_state'
 };
 
 const CAMPOS_POR_SERVICIO = {
@@ -24,6 +24,8 @@ function getTodayStr() {
 let state = {
   isOnline: navigator.onLine,
   selectedDate: getTodayStr(),
+  calendarYear: new Date().getFullYear(),
+  calendarMonth: new Date().getMonth(),
   selectedClientId: null,
   citas: [],
   clientes: [],
@@ -129,7 +131,6 @@ async function sincronizarConGoogle() {
       state.deleted = { citas: [], clientes: [], trabajos: [] };
     }
 
-    // Descargar estado actualizado desde Google Sheets para otros dispositivos
     const res = await fetch(CONFIG.APPS_SCRIPT_URL);
     if (res.ok) {
       const remote = await res.json();
@@ -142,12 +143,12 @@ async function sincronizarConGoogle() {
 
     saveState(true);
   } catch (err) {
-    console.warn('Sincronización en espera:', err);
+    console.warn('Error de sincronización:', err);
     saveState(true);
   }
 }
 
-/* Notificaciones en celular y recordatorio de 6 horas */
+/* Notificaciones ("Dogsultorias EGW") y recordatorios */
 async function solicitarPermisoNotificacion() {
   if ('Notification' in window && Notification.permission === 'default') {
     try {
@@ -156,21 +157,20 @@ async function solicitarPermisoNotificacion() {
   }
 }
 
-function dispararNotificacion(key, titulo, cuerpo) {
+function dispararNotificacion(key, cuerpo) {
   if (state.sentAlerts[key]) return;
   state.sentAlerts[key] = true;
   saveState(false);
 
   if ('Notification' in window && Notification.permission === 'granted') {
     try {
-      new Notification(titulo, { body: cuerpo });
+      new Notification('Dogsultorias EGW', { body: cuerpo });
     } catch (_) {}
   }
 }
 
 function revisarAlertasYRecordatorios() {
   const ahora = new Date();
-  const hoyStr = getTodayStr();
 
   state.citas.forEach((cita) => {
     if (!cita.fecha || !cita.hora_inicio) return;
@@ -184,27 +184,44 @@ function revisarAlertasYRecordatorios() {
       if (diffHoras <= h && diffHoras > -0.5) {
         dispararNotificacion(
           `pre_${cita.id}_${h}`,
-          `Cita en ${h}h — ${cita.cliente_estancia}`,
-          `${cita.tipo_trabajo} a las ${cita.hora_inicio}`
+          `Cita en ${h}h — ${cita.cliente_estancia} (${cita.tipo_trabajo} a las ${cita.hora_inicio})`
         );
       }
     });
 
-    // Si ya pasó la hora de inicio y no se registró el trabajo, a las 6 horas envía recordatorio
+    if (cita.alerta_personalizada) {
+      const customDt = new Date(cita.alerta_personalizada);
+      if (!Number.isNaN(customDt.getTime()) && ahora >= customDt) {
+        dispararNotificacion(
+          `custom_${cita.id}_${cita.alerta_personalizada}`,
+          `Recordatorio de cita — ${cita.cliente_estancia} (${cita.fecha} ${cita.hora_inicio})`
+        );
+      }
+    }
+
     const tieneTrabajo = state.trabajos.some((t) => t.cita_id === cita.id);
     const horasTranscurridas = (ahora.getTime() - inicioDt.getTime()) / (1000 * 60 * 60);
     if (!tieneTrabajo && horasTranscurridas >= 6) {
       dispararNotificacion(
         `post6h_${cita.id}`,
-        `Actualizar trabajo — ${cita.cliente_estancia}`,
-        `Pasaron 6 horas desde la cita de ${cita.tipo_trabajo}. Cargá el trabajo realizado.`
+        `Actualizar trabajo — ${cita.cliente_estancia}: cargá el trabajo realizado de la cita de ${cita.tipo_trabajo}.`
       );
     }
   });
 
-  if (state.selectedDate === hoyStr) {
-    renderCitasDia();
-  }
+  state.trabajos.forEach((t) => {
+    if (t.recordatorio_seguimiento) {
+      const segDt = new Date(t.recordatorio_seguimiento);
+      if (!Number.isNaN(segDt.getTime()) && ahora >= segDt) {
+        dispararNotificacion(
+          `seg_${t.id}_${t.recordatorio_seguimiento}`,
+          `Seguimiento — ${t.cliente_estancia} (${t.tipo_trabajo})`
+        );
+      }
+    }
+  });
+
+  renderCitasDia();
 }
 
 function citaYaInicio(cita) {
@@ -213,7 +230,13 @@ function citaYaInicio(cita) {
   return !Number.isNaN(inicioDt.getTime()) && new Date() >= inicioDt;
 }
 
-/* Carrusel y calendario */
+function diaTienePendiente(isoDate) {
+  return state.citas.some(
+    (c) => c.fecha === isoDate && citaYaInicio(c) && !state.trabajos.some((t) => t.cita_id === c.id)
+  );
+}
+
+/* Carrusel y calendario mensual expandido con puntos */
 function buildDayCarousel() {
   const cont = document.getElementById('dayCarousel');
   if (!cont) return;
@@ -226,7 +249,9 @@ function buildDayCarousel() {
     const iso = d.toISOString().slice(0, 10);
     const dow = d.toLocaleDateString('es-PY', { weekday: 'short' }).replace('.', '');
     const dom = d.getDate();
-    dias.push({ iso, dow, dom });
+    const tieneCita = state.citas.some((c) => c.fecha === iso);
+    const tienePend = diaTienePendiente(iso);
+    dias.push({ iso, dow, dom, tieneCita, tienePend });
   }
 
   cont.innerHTML = dias
@@ -234,6 +259,10 @@ function buildDayCarousel() {
       (item) => `<button class="day-chip ${item.iso === state.selectedDate ? 'active' : ''}" type="button" data-date="${item.iso}">
         <span class="dow">${item.dow}</span>
         <span class="dom">${item.dom}</span>
+        <span class="dots-row">
+          ${item.tieneCita ? '<i class="dot-cita"></i>' : ''}
+          ${item.tienePend ? '<i class="dot-pendiente"></i>' : ''}
+        </span>
       </button>`
     )
     .join('');
@@ -241,7 +270,56 @@ function buildDayCarousel() {
   cont.querySelectorAll('.day-chip').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.selectedDate = btn.getAttribute('data-date');
-      document.getElementById('fullCalendarInput').value = state.selectedDate;
+      const dt = new Date(`${state.selectedDate}T12:00:00`);
+      state.calendarYear = dt.getFullYear();
+      state.calendarMonth = dt.getMonth();
+      renderInicio();
+    });
+  });
+}
+
+function buildExpandedCalendar() {
+  const grid = document.getElementById('calGrid');
+  const label = document.getElementById('calMonthLabel');
+  if (!grid || !label) return;
+
+  const firstOfMonth = new Date(state.calendarYear, state.calendarMonth, 1);
+  label.textContent = firstOfMonth.toLocaleDateString('es-PY', { month: 'long', year: 'numeric' });
+
+  const dows = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const startOffset = (firstOfMonth.getDay() + 6) % 7;
+  const startDate = new Date(state.calendarYear, state.calendarMonth, 1 - startOffset);
+
+  let html = dows.map((d) => `<div class="cal-dow">${d}</div>`).join('');
+
+  for (let i = 0; i < 42; i++) {
+    const curr = new Date(startDate);
+    curr.setDate(startDate.getDate() + i);
+    const y = curr.getFullYear();
+    const m = String(curr.getMonth() + 1).padStart(2, '0');
+    const d = String(curr.getDate()).padStart(2, '0');
+    const iso = `${y}-${m}-${d}`;
+    const inMonth = curr.getMonth() === state.calendarMonth;
+    const isSelected = iso === state.selectedDate;
+    const tieneCita = state.citas.some((c) => c.fecha === iso);
+    const tienePend = diaTienePendiente(iso);
+
+    html += `<button class="cal-day-btn ${!inMonth ? 'muted' : ''} ${isSelected ? 'selected' : ''}" type="button" data-date="${iso}">
+      <span>${curr.getDate()}</span>
+      <span class="dots-row">
+        ${tieneCita ? '<i class="dot-cita"></i>' : ''}
+        ${tienePend ? '<i class="dot-pendiente"></i>' : ''}
+      </span>
+    </button>`;
+  }
+
+  grid.innerHTML = html;
+  grid.querySelectorAll('.cal-day-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.selectedDate = btn.getAttribute('data-date');
+      const dt = new Date(`${state.selectedDate}T12:00:00`);
+      state.calendarYear = dt.getFullYear();
+      state.calendarMonth = dt.getMonth();
       renderInicio();
     });
   });
@@ -249,17 +327,15 @@ function buildDayCarousel() {
 
 function renderInicio() {
   buildDayCarousel();
+  buildExpandedCalendar();
+
   const hoy = getTodayStr();
   const label = document.getElementById('selectedDateLabel');
   const titulo = document.getElementById('tituloDiaCitas');
   const esHoy = state.selectedDate === hoy;
 
-  if (label) {
-    label.textContent = esHoy ? `Hoy · ${state.selectedDate}` : `Fecha · ${state.selectedDate}`;
-  }
-  if (titulo) {
-    titulo.textContent = esHoy ? 'Citas de hoy' : `Citas del ${state.selectedDate}`;
-  }
+  if (label) label.textContent = esHoy ? `Hoy · ${state.selectedDate}` : `Fecha · ${state.selectedDate}`;
+  if (titulo) titulo.textContent = esHoy ? 'Citas de hoy' : `Citas del ${state.selectedDate}`;
 
   renderCitasDia();
 }
@@ -292,6 +368,7 @@ function renderCitasDia() {
             <div class="item-title">${c.cliente_estancia} — ${c.tipo_trabajo}</div>
             <div class="item-meta">${c.hora_inicio} a ${c.hora_fin} ${c.dueno ? `· Dueño/a: ${c.dueno}` : ''} ${c.notas ? `· ${c.notas}` : ''}</div>
             ${alertasTxt ? `<div class="item-meta">${alertasTxt}</div>` : ''}
+            ${c.alerta_personalizada ? `<div class="item-meta">Alerta personalizada: ${c.alerta_personalizada.replace('T', ' ')}</div>` : ''}
           </div>
           <div class="menu-wrap">
             <button class="dots-btn" type="button" onclick="toggleMenu('${c.id}')" aria-label="Opciones">⋮</button>
@@ -350,6 +427,7 @@ function abrirNuevaCita() {
   document.getElementById('citaFecha').value = state.selectedDate || getTodayStr();
   document.getElementById('citaInicio').value = '';
   document.getElementById('citaFin').value = '';
+  document.getElementById('citaAlertaPersonalizada').value = '';
   document.getElementById('citaNotas').value = '';
   document.getElementById('citaError').style.display = 'none';
   document.getElementById('inlineNuevoClienteBox').style.display = 'none';
@@ -368,6 +446,7 @@ function abrirEditarCita(citaId) {
   document.getElementById('citaInicio').value = c.hora_inicio;
   document.getElementById('citaFin').value = c.hora_fin;
   document.getElementById('citaServicio').value = c.tipo_trabajo;
+  document.getElementById('citaAlertaPersonalizada').value = c.alerta_personalizada || '';
   document.getElementById('citaNotas').value = c.notas || '';
   document.getElementById('citaError').style.display = 'none';
   document.getElementById('inlineNuevoClienteBox').style.display = 'none';
@@ -383,6 +462,7 @@ function abrirEditarCita(citaId) {
 
 function eliminarCita(citaId) {
   document.querySelectorAll('.dots-menu').forEach((m) => m.classList.remove('open'));
+  if (!confirm('¿Estás seguro de que querés eliminar esta cita?')) return;
   state.citas = state.citas.filter((c) => c.id !== citaId);
   state.deleted.citas = state.deleted.citas || [];
   state.deleted.citas.push(citaId);
@@ -401,6 +481,7 @@ function handleCitaSubmit(e) {
   const horaFin = document.getElementById('citaFin').value;
   const clienteId = document.getElementById('citaClienteSelect').value;
   const tipoTrabajo = document.getElementById('citaServicio').value;
+  const alertaPersonalizada = document.getElementById('citaAlertaPersonalizada').value;
   const notas = document.getElementById('citaNotas').value.trim();
 
   if (!fecha || !horaInicio || !horaFin || !clienteId) {
@@ -446,6 +527,7 @@ function handleCitaSubmit(e) {
         tipo_trabajo: tipoTrabajo,
         notas,
         alertas_horas: alertasHoras,
+        alerta_personalizada: alertaPersonalizada,
         estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
       });
     }
@@ -461,24 +543,28 @@ function handleCitaSubmit(e) {
       tipo_trabajo: tipoTrabajo,
       notas,
       alertas_horas: alertasHoras,
-      recordatorio_6h_enviado: false,
+      alerta_personalizada: alertaPersonalizada,
       estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
     });
   }
 
   state.selectedDate = fecha;
+  const dt = new Date(`${fecha}T12:00:00`);
+  state.calendarYear = dt.getFullYear();
+  state.calendarMonth = dt.getMonth();
   document.getElementById('modalCita').classList.remove('open');
   saveState(true);
   if (state.isOnline) sincronizarConGoogle();
 }
 
-/* Clientes, buscador por estancia o dueño/a, perfil y trabajos */
+/* Clientes, confirmación al eliminar, teléfono numérico, buscador y perfil */
 function crearClienteObjeto({ estancia, dueno, telefono, ubicacion, objetivo, obs }) {
+  const soloNumeros = String(telefono || '').replace(/\D+/g, '');
   return {
     id: `cli_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
     nombre_productor_estancia: estancia.trim(),
     dueno: (dueno || '').trim(),
-    telefono_contacto: (telefono || '').trim(),
+    telefono_contacto: soloNumeros,
     ubicacion_campo: (ubicacion || '').trim(),
     objetivo_productivo: (objetivo || '').trim(),
     observaciones: (obs || '').trim(),
@@ -537,6 +623,20 @@ function handleGuardarInlineCliente() {
   if (state.isOnline) sincronizarConGoogle();
 }
 
+function eliminarCliente(clienteId, ev) {
+  if (ev) ev.stopPropagation();
+  const cl = state.clientes.find((i) => i.id === clienteId);
+  if (!cl) return;
+  if (!confirm(`¿Estás seguro de que querés eliminar a "${cl.nombre_productor_estancia}"?`)) return;
+
+  state.clientes = state.clientes.filter((i) => i.id !== clienteId);
+  state.deleted.clientes = state.deleted.clientes || [];
+  state.deleted.clientes.push(clienteId);
+  if (state.selectedClientId === clienteId) state.selectedClientId = null;
+  saveState(true);
+  if (state.isOnline) sincronizarConGoogle();
+}
+
 function renderClientes() {
   const q = (document.getElementById('buscarClienteInput')?.value || '').toLowerCase().trim();
   const cont = document.getElementById('listaClientes');
@@ -571,7 +671,10 @@ function renderClientes() {
               <div class="item-title">${cl.nombre_productor_estancia}</div>
               <div class="item-meta">Dueño/a: ${cl.dueno || 'No especificado'} · ${cl.ubicacion_campo || 'Sin ubicación'}</div>
             </div>
-            <button class="btn btn-outline btn-sm" type="button" onclick="event.stopPropagation(); exportarClienteIndividualXlsx('${cl.id}')">Exportar (.xlsx)</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" type="button" onclick="event.stopPropagation(); exportarClienteIndividualXlsx('${cl.id}')">Exportar</button>
+              <button class="btn btn-outline btn-sm" style="color:#991B1B;" type="button" onclick="eliminarCliente('${cl.id}', event)">Eliminar</button>
+            </div>
           </div>
           <div class="item-badges">
             <span class="pill pill-service">${trabajosCount} trabajo(s)</span>
@@ -607,7 +710,6 @@ function renderPerfilCliente() {
     (t) => t.cliente_id === cl.id || t.cliente_estancia === cl.nombre_productor_estancia
   );
 
-  // Citas ya iniciadas sin trabajo registrado -> "Carga de trabajo pendiente"
   const citasPendientesTrabajo = state.citas.filter(
     (c) =>
       (c.cliente_id === cl.id || c.cliente_estancia === cl.nombre_productor_estancia) &&
@@ -623,7 +725,7 @@ function renderPerfilCliente() {
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button class="btn btn-coral btn-sm" type="button" onclick="abrirRegistrarTrabajoParaCliente('${cl.id}')">+ Registrar trabajo</button>
-        <button class="btn btn-outline btn-sm" type="button" onclick="exportarClienteIndividualXlsx('${cl.id}')">Descargar ficha (.xlsx)</button>
+        <button class="btn btn-outline btn-sm" type="button" onclick="exportarClienteIndividualXlsx('${cl.id}')">Exportar</button>
       </div>
     </div>
 
@@ -654,8 +756,9 @@ function renderPerfilCliente() {
                   <div>
                     <div class="item-title">${t.tipo_trabajo} — ${t.fecha}</div>
                     <div class="item-meta">${t.hallazgos_detalles || 'Sin observaciones'} ${t.insumos ? `· Insumos: ${t.insumos}` : ''}</div>
+                    ${t.recordatorio_seguimiento ? `<div class="item-meta">Recordatorio futuro: ${t.recordatorio_seguimiento.replace('T', ' ')}</div>` : ''}
                   </div>
-                  <button class="btn btn-outline btn-sm" type="button" onclick="exportarTrabajoIndividualXlsx('${t.id}')">Exportar (.xlsx)</button>
+                  <button class="btn btn-outline btn-sm" type="button" onclick="exportarTrabajoIndividualXlsx('${t.id}')">Exportar</button>
                 </div>
               </div>`
             )
@@ -665,7 +768,7 @@ function renderPerfilCliente() {
   `;
 }
 
-/* Registro de trabajos con campos dinámicos por servicio */
+/* Trabajos */
 function renderCamposDinamicos() {
   const tipo = document.getElementById('trabajoTipo')?.value || 'Inseminación';
   const box = document.getElementById('camposDinamicosTrabajo');
@@ -687,6 +790,7 @@ function renderCamposDinamicos() {
 }
 
 function abrirRegistrarTrabajoDesdeCita(citaId) {
+  solicitarPermisoNotificacion();
   document.querySelectorAll('.dots-menu').forEach((m) => m.classList.remove('open'));
   const cita = state.citas.find((c) => c.id === citaId);
   if (!cita) return;
@@ -697,6 +801,7 @@ function abrirRegistrarTrabajoDesdeCita(citaId) {
   document.getElementById('trabajoTipo').value = cita.tipo_trabajo || 'Inseminación';
   document.getElementById('trabajoHallazgos').value = '';
   document.getElementById('trabajoInsumos').value = '';
+  document.getElementById('trabajoRecordatorioFutura').value = '';
 
   poblarSelectClientes('trabajoClienteSelect', cita.cliente_id || '');
   renderCamposDinamicos();
@@ -704,11 +809,13 @@ function abrirRegistrarTrabajoDesdeCita(citaId) {
 }
 
 function abrirRegistrarTrabajoParaCliente(clienteId) {
+  solicitarPermisoNotificacion();
   document.getElementById('trabajoCitaId').value = '';
   document.getElementById('trabajoClienteId').value = clienteId;
   document.getElementById('trabajoFecha').value = getTodayStr();
   document.getElementById('trabajoHallazgos').value = '';
   document.getElementById('trabajoInsumos').value = '';
+  document.getElementById('trabajoRecordatorioFutura').value = '';
 
   poblarSelectClientes('trabajoClienteSelect', clienteId);
   renderCamposDinamicos();
@@ -731,6 +838,7 @@ function handleTrabajoSubmit(e) {
 
   const general = document.getElementById('trabajoHallazgos').value.trim();
   const hallazgos = [extras, general].filter(Boolean).join(' — ');
+  const recordatorioSeguimiento = document.getElementById('trabajoRecordatorioFutura').value;
 
   state.trabajos.push({
     id: `trab_${Date.now()}`,
@@ -742,6 +850,7 @@ function handleTrabajoSubmit(e) {
     tipo_trabajo: tipo,
     hallazgos_detalles: hallazgos,
     insumos: document.getElementById('trabajoInsumos').value.trim(),
+    recordatorio_seguimiento: recordatorioSeguimiento,
     estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
   });
 
@@ -752,10 +861,10 @@ function handleTrabajoSubmit(e) {
   if (state.isOnline) sincronizarConGoogle();
 }
 
-/* Exportación a Excel (.xlsx) con SheetJS */
+/* Exportación a Excel (.xlsx) */
 function writeXlsx(filename, sheetsData) {
   if (typeof XLSX === 'undefined') {
-    alert('No se pudo cargar la librería de Excel. Verificá tu conexión.');
+    alert('No se pudo cargar la librería de exportación.');
     return;
   }
   const wb = XLSX.utils.book_new();
@@ -768,7 +877,7 @@ function writeXlsx(filename, sheetsData) {
 
 function exportarCitasXlsx() {
   const rows = [
-    ['Fecha', 'Hora Inicio', 'Hora Fin', 'Estancia', 'Dueño/a', 'Servicio', 'Alertas (hs)', 'Notas', 'Estado'],
+    ['Fecha', 'Hora Inicio', 'Hora Fin', 'Estancia', 'Dueño/a', 'Servicio', 'Alertas (hs)', 'Alerta Personalizada', 'Notas'],
     ...state.citas.map((c) => [
       c.fecha,
       c.hora_inicio,
@@ -777,8 +886,8 @@ function exportarCitasXlsx() {
       c.dueno || '',
       c.tipo_trabajo,
       Array.isArray(c.alertas_horas) ? c.alertas_horas.join(', ') : '',
-      c.notas || '',
-      c.estado_sincronizacion || ''
+      c.alerta_personalizada || '',
+      c.notas || ''
     ])
   ];
   writeXlsx('Dogsultorias_EGW_Citas.xlsx', { Citas: rows });
@@ -801,14 +910,15 @@ function exportarClientesXlsx() {
 
 function exportarTrabajosXlsx() {
   const rows = [
-    ['Fecha', 'Estancia', 'Dueño/a', 'Tipo de Trabajo', 'Hallazgos / Detalles', 'Insumos'],
+    ['Fecha', 'Estancia', 'Dueño/a', 'Tipo de Trabajo', 'Hallazgos / Detalles', 'Insumos', 'Recordatorio Futuro'],
     ...state.trabajos.map((t) => [
       t.fecha,
       t.cliente_estancia,
       t.dueno || '',
       t.tipo_trabajo,
       t.hallazgos_detalles || '',
-      t.insumos || ''
+      t.insumos || '',
+      t.recordatorio_seguimiento || ''
     ])
   ];
   writeXlsx('Dogsultorias_EGW_Trabajos.xlsx', { Trabajos: rows });
@@ -833,8 +943,14 @@ function exportarClienteIndividualXlsx(clienteId) {
   ];
 
   const trabajosRows = [
-    ['Fecha', 'Tipo de Trabajo', 'Hallazgos / Detalles', 'Insumos'],
-    ...trabajosCl.map((t) => [t.fecha, t.tipo_trabajo, t.hallazgos_detalles || '', t.insumos || ''])
+    ['Fecha', 'Tipo de Trabajo', 'Hallazgos / Detalles', 'Insumos', 'Recordatorio Futuro'],
+    ...trabajosCl.map((t) => [
+      t.fecha,
+      t.tipo_trabajo,
+      t.hallazgos_detalles || '',
+      t.insumos || '',
+      t.recordatorio_seguimiento || ''
+    ])
   ];
 
   const safeName = (cl.nombre_productor_estancia || 'Cliente').replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -849,8 +965,16 @@ function exportarTrabajoIndividualXlsx(trabajoId) {
   if (!t) return;
 
   const rows = [
-    ['Fecha', 'Estancia', 'Dueño/a', 'Tipo de Trabajo', 'Hallazgos / Detalles', 'Insumos'],
-    [t.fecha, t.cliente_estancia, t.dueno || '', t.tipo_trabajo, t.hallazgos_detalles || '', t.insumos || '']
+    ['Fecha', 'Estancia', 'Dueño/a', 'Tipo de Trabajo', 'Hallazgos / Detalles', 'Insumos', 'Recordatorio Futuro'],
+    [
+      t.fecha,
+      t.cliente_estancia,
+      t.dueno || '',
+      t.tipo_trabajo,
+      t.hallazgos_detalles || '',
+      t.insumos || '',
+      t.recordatorio_seguimiento || ''
+    ]
   ];
 
   const safeClient = (t.cliente_estancia || 'Registro').replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -886,12 +1010,29 @@ document.addEventListener('DOMContentLoaded', () => {
   renderAll();
   revisarAlertasYRecordatorios();
 
-  document.getElementById('fullCalendarInput').value = state.selectedDate;
-  document.getElementById('fullCalendarInput').addEventListener('change', (e) => {
-    if (e.target.value) {
-      state.selectedDate = e.target.value;
-      renderInicio();
+  // Restringir campos de teléfono a números únicamente
+  document.querySelectorAll('.phone-only').forEach((inp) => {
+    inp.addEventListener('input', () => {
+      inp.value = inp.value.replace(/\D+/g, '');
+    });
+  });
+
+  document.getElementById('btnPrevMonth').addEventListener('click', () => {
+    state.calendarMonth -= 1;
+    if (state.calendarMonth < 0) {
+      state.calendarMonth = 11;
+      state.calendarYear -= 1;
     }
+    buildExpandedCalendar();
+  });
+
+  document.getElementById('btnNextMonth').addEventListener('click', () => {
+    state.calendarMonth += 1;
+    if (state.calendarMonth > 11) {
+      state.calendarMonth = 0;
+      state.calendarYear += 1;
+    }
+    buildExpandedCalendar();
   });
 
   document.getElementById('btnToggleCalendar').addEventListener('click', () => {
@@ -899,8 +1040,11 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('btnIrHoy').addEventListener('click', () => {
-    state.selectedDate = getTodayStr();
-    document.getElementById('fullCalendarInput').value = state.selectedDate;
+    const hoy = getTodayStr();
+    state.selectedDate = hoy;
+    const dt = new Date(`${hoy}T12:00:00`);
+    state.calendarYear = dt.getFullYear();
+    state.calendarMonth = dt.getMonth();
     renderInicio();
   });
 
