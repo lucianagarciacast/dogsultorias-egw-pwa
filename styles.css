@@ -32,7 +32,6 @@ h1, h2, h3, h4, .font-display {
   font-family: 'Montserrat', sans-serif;
 }
 
-/* Cabecera */
 .app-header {
   background-color: var(--black);
   color: var(--white);
@@ -129,7 +128,6 @@ h1, h2, h3, h4, .font-display {
   background-color: var(--coral-dark);
 }
 
-/* Contenedor principal */
 .container {
   max-width: 1020px;
   margin: 0 auto;
@@ -144,12 +142,12 @@ h1, h2, h3, h4, .font-display {
   display: block;
 }
 
-/* Carrusel de días y calendario */
+/* Carrusel y calendario expandido */
 .day-strip-card {
   background: var(--white);
   border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 12px;
+  padding: 14px;
   margin-bottom: 14px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
 }
@@ -165,7 +163,7 @@ h1, h2, h3, h4, .font-display {
 
 .selected-date-label {
   font-family: 'Montserrat', sans-serif;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   font-weight: 800;
   color: var(--black);
 }
@@ -174,12 +172,11 @@ h1, h2, h3, h4, .font-display {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 4px;
-  scrollbar-width: thin;
+  padding-bottom: 6px;
 }
 
 .day-chip {
-  min-width: 62px;
+  min-width: 64px;
   padding: 8px 6px;
   border-radius: 12px;
   border: 1px solid var(--border);
@@ -188,7 +185,7 @@ h1, h2, h3, h4, .font-display {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   cursor: pointer;
   flex-shrink: 0;
   font-family: 'Inter', sans-serif;
@@ -212,15 +209,117 @@ h1, h2, h3, h4, .font-display {
   border-color: var(--coral);
 }
 
+.dots-row {
+  display: flex;
+  gap: 4px;
+  min-height: 7px;
+  align-items: center;
+  justify-content: center;
+}
+
+.dot-cita {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--coral);
+}
+
+.dot-pendiente {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.day-chip.active .dot-cita,
+.day-chip.active .dot-pendiente {
+  background: var(--white);
+}
+
 .calendar-expand-box {
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px solid var(--border);
   display: none;
 }
 
 .calendar-expand-box.open {
   display: block;
+}
+
+.cal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.cal-month-title {
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 800;
+  text-transform: capitalize;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  text-align: center;
+}
+
+.cal-dow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--charcoal);
+  padding-bottom: 4px;
+}
+
+.cal-day-btn {
+  border: 1px solid var(--border);
+  background: #FAFAFA;
+  border-radius: 10px;
+  padding: 7px 4px;
+  min-height: 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--black);
+}
+
+.cal-day-btn.muted {
+  opacity: 0.35;
+}
+
+.cal-day-btn.selected {
+  background: var(--coral);
+  color: var(--white);
+  border-color: var(--coral);
+}
+
+.cal-day-btn.selected .dot-cita,
+.cal-day-btn.selected .dot-pendiente {
+  background: var(--white);
+}
+
+.cal-legend {
+  display: flex;
+  gap: 14px;
+  font-size: 0.75rem;
+  color: var(--charcoal);
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.cal-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 /* Tarjetas */
@@ -256,7 +355,6 @@ h1, h2, h3, h4, .font-display {
   color: var(--black);
 }
 
-/* Botones */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -300,7 +398,6 @@ h1, h2, h3, h4, .font-display {
   width: 100%;
 }
 
-/* Botón redondo flotante (+) abajo a la derecha */
 .fab-btn {
   position: fixed;
   right: 18px;
@@ -326,7 +423,6 @@ h1, h2, h3, h4, .font-display {
   background-color: var(--coral-dark);
 }
 
-/* Formularios y modales */
 .form-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -365,6 +461,7 @@ h1, h2, h3, h4, .font-display {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-bottom: 8px;
 }
 
 .alert-check-chip {
@@ -408,7 +505,6 @@ h1, h2, h3, h4, .font-display {
   display: none;
 }
 
-/* Ítems y menú de 3 puntos */
 .list-item {
   background-color: #FAFAFA;
   border: 1px solid #E5E7EB;
@@ -536,7 +632,6 @@ h1, h2, h3, h4, .font-display {
   color: var(--coral-dark);
 }
 
-/* Modal */
 .modal-backdrop {
   display: none;
   position: fixed;
@@ -564,7 +659,6 @@ h1, h2, h3, h4, .font-display {
   border-top: 4px solid var(--coral);
 }
 
-/* Barra inferior FIJA (solo 2 pantallas: Inicio y Clientes) */
 .bottom-nav {
   position: fixed;
   bottom: 0;
