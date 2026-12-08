@@ -112,6 +112,12 @@ h1, h2, h3, h4, .font-display {
   background-color: var(--coral);
 }
 
+.sync-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .sync-btn {
   background-color: var(--coral);
   color: var(--white);
@@ -128,6 +134,24 @@ h1, h2, h3, h4, .font-display {
   background-color: var(--coral-dark);
 }
 
+.spinner {
+  display: none;
+  width: 15px;
+  height: 15px;
+  border: 2.5px solid rgba(255, 255, 255, 0.35);
+  border-top-color: var(--coral);
+  border-radius: 50%;
+  animation: spinAnim 0.75s linear infinite;
+}
+
+.spinner.active {
+  display: inline-block;
+}
+
+@keyframes spinAnim {
+  to { transform: rotate(360deg); }
+}
+
 .container {
   max-width: 1020px;
   margin: 0 auto;
@@ -142,7 +166,6 @@ h1, h2, h3, h4, .font-display {
   display: block;
 }
 
-/* Carrusel y calendario expandido */
 .day-strip-card {
   background: var(--white);
   border: 1px solid var(--border);
@@ -217,22 +240,22 @@ h1, h2, h3, h4, .font-display {
   justify-content: center;
 }
 
-.dot-cita {
+.dot-rojo {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--coral);
 }
 
-.dot-pendiente {
+.dot-amarillo {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--warning);
 }
 
-.day-chip.active .dot-cita,
-.day-chip.active .dot-pendiente {
+.day-chip.active .dot-rojo,
+.day-chip.active .dot-amarillo {
   background: var(--white);
 }
 
@@ -302,8 +325,8 @@ h1, h2, h3, h4, .font-display {
   border-color: var(--coral);
 }
 
-.cal-day-btn.selected .dot-cita,
-.cal-day-btn.selected .dot-pendiente {
+.cal-day-btn.selected .dot-rojo,
+.cal-day-btn.selected .dot-amarillo {
   background: var(--white);
 }
 
@@ -322,7 +345,6 @@ h1, h2, h3, h4, .font-display {
   gap: 5px;
 }
 
-/* Tarjetas */
 .card {
   background-color: var(--white);
   border: 1px solid var(--border);
