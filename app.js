@@ -1,6 +1,6 @@
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
-  STORAGE_KEY: 'dogsultorias_egw_v7_state'
+  STORAGE_KEY: 'dogsultorias_egw_v8_state'
 };
 
 const SERVICIOS_CONOCIDOS = [
@@ -14,10 +14,14 @@ const SERVICIOS_CONOCIDOS = [
   'Super ovulación de donantes',
   'Selección de donantes',
   'Selección de receptoras',
+  'Selección de hembras',
   'Selección toros jóvenes',
   'Andrología',
   'Colecta para congelamiento con VA',
   'Colecta para congelamiento con vaca',
+  'Exámenes andrológicos a toros',
+  'Selección de toros',
+  'Inseminación',
   'Ecografías',
   'Palpación',
   'Consultoría general'
@@ -34,10 +38,14 @@ const CAMPOS_POR_SERVICIO = {
   'Super ovulación de donantes': ['Cantidad de donantes en protocolo', 'Dosis / Esfuerzo ovárico', 'Observaciones del manejo'],
   'Selección de donantes': ['Cantidad evaluada / Seleccionadas', 'Antecedentes / Mérito genético', 'Observaciones'],
   'Selección de receptoras': ['Cantidad evaluada / Seleccionadas', 'Ciclicidad / Condición corporal', 'Observaciones'],
+  'Selección de hembras': ['Cantidad evaluada / Seleccionadas', 'Categoría (vaquillas, vacas)', 'Criterio fenotípico / productivo'],
   'Selección toros jóvenes': ['Cantidad evaluada / Seleccionados', 'Raza / Peso / Desarrollo', 'Observaciones'],
   'Andrología': ['Cantidad de toros evaluados', 'Circunferencia escrotal / Motilidad / Morfología', 'Aptos vs. No aptos'],
   'Colecta para congelamiento con VA': ['Cantidad de toros colectados', 'Dosis congeladas / Evaluación seminal', 'Observaciones'],
   'Colecta para congelamiento con vaca': ['Cantidad de toros colectados', 'Dosis congeladas / Evaluación seminal', 'Observaciones'],
+  'Exámenes andrológicos a toros': ['Cantidad de toros evaluados', 'Circunferencia escrotal / Calidad seminal', 'Aptos vs. No aptos'],
+  'Selección de toros': ['Cantidad evaluada / Seleccionados', 'Raza / Línea genética', 'Aplomos y conformación'],
+  'Inseminación': ['Protocolo / Tipo (IATF o celo natural)', 'Cantidad de vientres inseminados', 'Toro / Genética utilizada'],
   'Ecografías': ['Cantidad de hembras revisadas', 'Preñadas vs. Vacías (%)', 'Días de gestación promedio'],
   'Palpación': ['Cantidad de vientres palpados', 'Estado reproductivo / Ciclicidad', 'Condición corporal promedio'],
   'Consultoría general': ['Estado de pasturas y carga animal', 'Manejo sanitario y nutricional', 'Recomendación según objetivo del cliente']
@@ -271,7 +279,6 @@ async function sincronizarConGoogle() {
   }
 }
 
-/* Selección manual de servicio o trabajo */
 function syncCitaServicioManual() {
   const sel = document.getElementById('citaServicio');
   const box = document.getElementById('citaServicioManualBox');
@@ -339,7 +346,6 @@ function setTrabajoTipoValor(valor) {
   renderCamposDinamicos();
 }
 
-/* Notificaciones ("Dogsultorias EGW") y recordatorios */
 async function solicitarPermisoNotificacion() {
   if ('Notification' in window && Notification.permission === 'default') {
     try {
