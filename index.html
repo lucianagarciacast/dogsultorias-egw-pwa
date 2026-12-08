@@ -3,21 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dogsultorias EGW — Gestión Veterinaria</title>
+  <title>Dogsultorias EGW</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#E44332" />
   <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
-  <div class="review-strip">
-    MODO PROTOTIPO OPERATIVO — DR. ERNESTO GARCÍA · CUENTA ÚNICA · OFFLINE / NUBE
-  </div>
-
   <header class="app-header">
     <div class="header-inner">
       <div class="brand-wrap">
         <div class="logo-badge" aria-hidden="true">
-          <svg width="28" height="28" viewBox="0 0 36 36" fill="none">
+          <svg width="26" height="26" viewBox="0 0 36 36" fill="none">
             <path d="M9 9C5.5 9 3.5 12 4.5 15.5C5.5 18.5 8.5 18.5 10 16" stroke="#E44332" stroke-width="2.6" stroke-linecap="round"/>
             <path d="M27 9C30.5 9 32.5 12 31.5 15.5C30.5 18.5 27.5 18.5 26 16" stroke="#E44332" stroke-width="2.6" stroke-linecap="round"/>
             <path d="M10 12C10 7.5 26 7.5 26 12L24 25L18 30.5L12 25L10 12Z" stroke="#000000" stroke-width="2.4" fill="#FFFFFF"/>
@@ -26,16 +23,13 @@
           </svg>
         </div>
         <div>
-          <div class="brand-name">
-            Dogsultorias EGW
-            <span class="brand-tag">PWA Campo</span>
-          </div>
-          <div class="brand-sub">Dr. Ernesto García — Consultoría Veterinaria Independiente</div>
+          <div class="brand-name">Dogsultorias EGW</div>
+          <div class="brand-sub">Dr. Ernesto García</div>
         </div>
       </div>
 
       <div class="header-controls">
-        <button id="syncStatusBtn" class="net-pill" type="button" title="Alternar o revisar conexión">
+        <button id="syncStatusBtn" class="net-pill" type="button" title="Cambiar estado de conexión">
           <span class="net-dot"></span>
           <span id="syncStatusText">En línea</span>
         </button>
@@ -45,211 +39,256 @@
   </header>
 
   <main class="container">
-    <!-- VISTA 1: INICIO / HOY -->
-    <section id="view-hoy" class="view-panel active">
-      <div class="card card-coral">
-        <div class="section-header">
-          <h2 class="section-title">Inicio / Hoy — Panel del Dr. Ernesto García</h2>
-          <button class="btn btn-outline btn-sm" type="button" onclick="descargarTodoGeneral()">Descargar respaldo completo (.csv)</button>
+    <!-- PANTALLA INICIO -->
+    <section id="view-inicio" class="view-panel active">
+      <div class="day-strip-card">
+        <div class="day-strip-top">
+          <div id="selectedDateLabel" class="selected-date-label">Hoy</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button id="btnIrHoy" class="btn btn-outline btn-sm" type="button">Hoy</button>
+            <button id="btnToggleCalendar" class="btn btn-dark btn-sm" type="button">Calendario completo</button>
+          </div>
         </div>
-        <p class="section-desc">
-          Gestión centralizada sin cuentas múltiples: agendamiento anti-solapamiento, ficha de clientes y registro de los 7 servicios con respaldo <em>offline</em> y sincronización a Google Sheets.
-        </p>
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <div class="kpi-label">Citas agendadas</div>
-            <div id="statCitas" class="kpi-num">0</div>
-          </div>
-          <div class="kpi-card dark-accent">
-            <div class="kpi-label">Clientes / Estancias</div>
-            <div id="statClientes" class="kpi-num">0</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Trabajos realizados</div>
-            <div id="statTrabajos" class="kpi-num">0</div>
-          </div>
-          <div class="kpi-card dark-accent">
-            <div class="kpi-label">Pendientes sync</div>
-            <div id="statPendientes" class="kpi-num">0</div>
+
+        <div id="dayCarousel" class="day-carousel"></div>
+
+        <div id="calendarExpandBox" class="calendar-expand-box">
+          <div class="field" style="margin-bottom:0;">
+            <label for="fullCalendarInput">Elegir cualquier fecha</label>
+            <input id="fullCalendarInput" class="input" type="date" />
           </div>
         </div>
       </div>
 
-      <div class="card card-charcoal">
-        <h3 class="section-title">Notificaciones y alertas de agenda</h3>
-        <p id="notificacionesResumen" class="section-desc" style="margin-top:8px;margin-bottom:0;">
-          Sin notificaciones pendientes por el momento.
-        </p>
+      <div class="card card-coral">
+        <div class="section-header">
+          <h2 id="tituloDiaCitas" class="section-title">Citas del día</h2>
+          <button class="btn btn-outline btn-sm" type="button" onclick="exportarCitasXlsx()">Exportar citas (.xlsx)</button>
+        </div>
+        <div id="listaCitasDia">Cargando...</div>
       </div>
     </section>
 
-    <!-- VISTA 2: AGENDA -->
-    <section id="view-agenda" class="view-panel">
-      <div class="card card-coral">
-        <div class="section-header">
-          <h2 class="section-title">Agenda y control anti-solapamiento</h2>
-          <button class="btn btn-dark btn-sm" type="button" onclick="descargarCitasGeneral()">Descargar citas (.csv)</button>
-        </div>
-        <div id="agendaError" class="alert-box"></div>
-        <form id="formCita">
-          <div class="form-row">
-            <div class="field">
-              <label for="citaFecha">Fecha</label>
-              <input id="citaFecha" class="input" type="date" required />
-            </div>
-            <div class="field">
-              <label for="citaInicio">Hora de inicio</label>
-              <input id="citaInicio" class="input" type="time" required />
-            </div>
-            <div class="field">
-              <label for="citaFin">Hora de fin</label>
-              <input id="citaFin" class="input" type="time" required />
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="field">
-              <label for="citaCliente">Cliente / Estancia</label>
-              <input id="citaCliente" class="input" type="text" placeholder="Ej. Estancia Santa Clara" required />
-            </div>
-            <div class="field">
-              <label for="citaServicio">Servicio veterinario</label>
-              <select id="citaServicio" class="select">
-                <option value="Inseminación">Inseminación</option>
-                <option value="Exámenes andrológicos a toros">Exámenes andrológicos a toros</option>
-                <option value="Ecografías">Ecografías</option>
-                <option value="Palpación">Palpación</option>
-                <option value="Selección de hembras">Selección de hembras</option>
-                <option value="Selección de toros">Selección de toros</option>
-                <option value="Consultoría general">Consultoría general</option>
-              </select>
-            </div>
-          </div>
-          <div class="field">
-            <label for="citaNotas">Notas de visita</label>
-            <input id="citaNotas" class="input" type="text" placeholder="Ej. Potrero norte, llevar ecógrafo" />
-          </div>
-          <button class="btn btn-coral btn-full" type="submit">Agendar cita</button>
-        </form>
-      </div>
-
-      <div class="card card-charcoal">
-        <h3 class="section-title" style="margin-bottom:10px;">Citas programadas</h3>
-        <div id="listaCitas">No hay citas cargadas todavía.</div>
-      </div>
-    </section>
-
-    <!-- VISTA 3: CLIENTES -->
+    <!-- PANTALLA CLIENTES (incluye perfil con trabajos realizados y carga de trabajo pendiente) -->
     <section id="view-clientes" class="view-panel">
       <div class="card card-coral">
         <div class="section-header">
-          <h2 class="section-title">Base centralizada de clientes</h2>
-          <button class="btn btn-dark btn-sm" type="button" onclick="descargarClientesGeneral()">Descargar clientes (.csv)</button>
+          <h2 class="section-title">Clientes</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" type="button" onclick="exportarClientesXlsx()">Clientes (.xlsx)</button>
+            <button class="btn btn-dark btn-sm" type="button" onclick="exportarTrabajosXlsx()">Trabajos (.xlsx)</button>
+            <button id="btnAbrirNuevoCliente" class="btn btn-coral btn-sm" type="button">+ Nuevo cliente</button>
+          </div>
         </div>
-        <form id="formCliente">
-          <div class="form-row">
-            <div class="field">
-              <label for="clienteNombre">Productor / Estancia</label>
-              <input id="clienteNombre" class="input" type="text" required />
-            </div>
-            <div class="field">
-              <label for="clienteTelefono">Teléfono / WhatsApp</label>
-              <input id="clienteTelefono" class="input" type="text" placeholder="Ej. 0981 000 000" />
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="field">
-              <label for="clienteUbicacion">Ubicación / Zona / Campo</label>
-              <input id="clienteUbicacion" class="input" type="text" placeholder="Ej. San Pedro - Cruce Liberación" />
-            </div>
-            <div class="field">
-              <label for="clienteObjetivo">Objetivo productivo</label>
-              <input id="clienteObjetivo" class="input" type="text" placeholder="Ej. Cría, genética, recría" />
-            </div>
-          </div>
-          <div class="field">
-            <label for="clienteObs">Observaciones del establecimiento</label>
-            <input id="clienteObs" class="input" type="text" />
-          </div>
-          <button class="btn btn-coral btn-full" type="submit">Guardar cliente</button>
-        </form>
-      </div>
 
-      <div class="card card-charcoal">
-        <div class="section-header">
-          <h3 class="section-title">Clientes registrados</h3>
-          <input id="buscarClienteInput" class="input" style="max-width:260px;padding:7px 10px;font-size:0.84rem;" type="search" placeholder="Buscar cliente o zona..." />
+        <div class="field" style="margin-bottom:12px;">
+          <input id="buscarClienteInput" class="input" type="search" placeholder="Buscar por nombre de estancia o dueño/a..." />
         </div>
-        <div id="listaClientes">No hay clientes cargados todavía.</div>
-      </div>
-    </section>
 
-    <!-- VISTA 4: TRABAJOS -->
-    <section id="view-trabajos" class="view-panel">
-      <div class="card card-coral">
-        <div class="section-header">
-          <h2 class="section-title">Registro técnico de los 7 trabajos</h2>
-          <button class="btn btn-dark btn-sm" type="button" onclick="descargarTrabajosGeneral()">Descargar trabajos (.csv)</button>
-        </div>
-        <form id="formTrabajo">
-          <div class="form-row">
-            <div class="field">
-              <label for="trabajoFecha">Fecha</label>
-              <input id="trabajoFecha" class="input" type="date" required />
-            </div>
-            <div class="field">
-              <label for="trabajoCliente">Cliente / Estancia</label>
-              <input id="trabajoCliente" class="input" type="text" required />
-            </div>
-            <div class="field">
-              <label for="trabajoTipo">Tipo de trabajo</label>
-              <select id="trabajoTipo" class="select">
-                <option value="Inseminación">Inseminación</option>
-                <option value="Exámenes andrológicos a toros">Exámenes andrológicos a toros</option>
-                <option value="Ecografías">Ecografías</option>
-                <option value="Palpación">Palpación</option>
-                <option value="Selección de hembras">Selección de hembras</option>
-                <option value="Selección de toros">Selección de toros</option>
-                <option value="Consultoría general">Consultoría general</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Campos dinámicos según el trabajo elegido -->
-          <div id="camposDinamicosTrabajo" class="dynamic-box"></div>
-
-          <div class="field">
-            <label for="trabajoHallazgos">Hallazgos y observaciones generales</label>
-            <textarea id="trabajoHallazgos" class="textarea" rows="3" placeholder="Detalle técnico de lo realizado..."></textarea>
-          </div>
-          <div class="field">
-            <label for="trabajoInsumos">Insumos / materiales utilizados</label>
-            <input id="trabajoInsumos" class="input" type="text" placeholder="Ej. Pajuelas, dispositivos, guantes, hormonas..." />
-          </div>
-          <button class="btn btn-coral btn-full" type="submit">Registrar trabajo</button>
-        </form>
+        <div id="listaClientes">No hay clientes registrados todavía.</div>
       </div>
 
-      <div class="card card-charcoal">
-        <h3 class="section-title" style="margin-bottom:10px;">Historial de trabajos realizados</h3>
-        <div id="listaTrabajos">No hay trabajos registrados todavía.</div>
-      </div>
+      <!-- Perfil del cliente seleccionado -->
+      <div id="perfilClienteCard" class="card card-charcoal" style="display:none;"></div>
     </section>
   </main>
 
-  <!-- Barra inferior fija -->
-  <nav class="bottom-nav" aria-label="Menú principal">
-    <button class="nav-item active" data-target="view-hoy" type="button">
-      <span>Inicio / Hoy</span>
-    </button>
-    <button class="nav-item" data-target="view-agenda" type="button">
-      <span>Agenda</span>
-    </button>
-    <button class="nav-item" data-target="view-clientes" type="button">
-      <span>Clientes</span>
-    </button>
-    <button class="nav-item" data-target="view-trabajos" type="button">
-      <span>Trabajos</span>
-    </button>
+  <!-- Botón redondo flotante (+) para agregar una cita directamente -->
+  <button id="fabNuevaCita" class="fab-btn" type="button" title="Nueva cita" aria-label="Nueva cita">+</button>
+
+  <!-- Modal: Crear / Editar Cita -->
+  <div id="modalCita" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="section-header">
+        <h3 id="modalCitaTitulo" class="section-title">Nueva cita</h3>
+        <button id="cerrarModalCita" class="btn btn-outline btn-sm" type="button">Cerrar</button>
+      </div>
+
+      <div id="citaError" class="alert-box"></div>
+
+      <form id="formCita">
+        <input type="hidden" id="citaEditId" />
+
+        <div class="form-row">
+          <div class="field">
+            <label for="citaFecha">Fecha</label>
+            <input id="citaFecha" class="input" type="date" required />
+          </div>
+          <div class="field">
+            <label for="citaInicio">Hora inicio</label>
+            <input id="citaInicio" class="input" type="time" required />
+          </div>
+          <div class="field">
+            <label for="citaFin">Hora fin</label>
+            <input id="citaFin" class="input" type="time" required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="citaClienteSelect">Cliente / Estancia</label>
+          <div style="display:flex;gap:8px;">
+            <select id="citaClienteSelect" class="select" required></select>
+            <button id="btnInlineNuevoCliente" class="btn btn-outline btn-sm" type="button" style="white-space:nowrap;">+ Nuevo cliente</button>
+          </div>
+        </div>
+
+        <div id="inlineNuevoClienteBox" class="dynamic-box" style="display:none;">
+          <div class="dynamic-title">Agregar nuevo cliente</div>
+          <div class="form-row">
+            <div class="field">
+              <label for="inlineEstancia">Nombre de la estancia / productor</label>
+              <input id="inlineEstancia" class="input" type="text" placeholder="Ej. Estancia El Porvenir" />
+            </div>
+            <div class="field">
+              <label for="inlineDueno">Dueño/a</label>
+              <input id="inlineDueno" class="input" type="text" placeholder="Ej. María González" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="inlineTelefono">Teléfono</label>
+              <input id="inlineTelefono" class="input" type="text" placeholder="Ej. 0981 123 456" />
+            </div>
+            <div class="field">
+              <label for="inlineUbicacion">Ubicación / Campo</label>
+              <input id="inlineUbicacion" class="input" type="text" placeholder="Ej. San Pedro" />
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:8px;">
+            <label for="inlineObjetivo">Objetivo productivo</label>
+            <input id="inlineObjetivo" class="input" type="text" placeholder="Ej. Cría y genética" />
+          </div>
+          <button id="btnGuardarInlineCliente" class="btn btn-dark btn-sm" type="button">Guardar y seleccionar cliente</button>
+        </div>
+
+        <div class="field">
+          <label for="citaServicio">Servicio</label>
+          <select id="citaServicio" class="select">
+            <option value="Inseminación">Inseminación</option>
+            <option value="Exámenes andrológicos a toros">Exámenes andrológicos a toros</option>
+            <option value="Ecografías">Ecografías</option>
+            <option value="Palpación">Palpación</option>
+            <option value="Selección de hembras">Selección de hembras</option>
+            <option value="Selección de toros">Selección de toros</option>
+            <option value="Consultoría general">Consultoría general</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Alertas previas opcionales (podés elegir más de una)</label>
+          <div class="alerts-checks">
+            <label class="alert-check-chip"><input type="checkbox" class="alerta-chk" value="48" /> 48 hs</label>
+            <label class="alert-check-chip"><input type="checkbox" class="alerta-chk" value="24" /> 24 hs</label>
+            <label class="alert-check-chip"><input type="checkbox" class="alerta-chk" value="12" /> 12 hs</label>
+            <label class="alert-check-chip"><input type="checkbox" class="alerta-chk" value="6" /> 6 hs</label>
+            <label class="alert-check-chip"><input type="checkbox" class="alerta-chk" value="3" /> 3 hs</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="citaNotas">Notas</label>
+          <input id="citaNotas" class="input" type="text" placeholder="Observaciones para la visita..." />
+        </div>
+
+        <button class="btn btn-coral btn-full" type="submit">Guardar cita</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Nuevo Cliente completo -->
+  <div id="modalCliente" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="section-header">
+        <h3 class="section-title">Nuevo cliente</h3>
+        <button id="cerrarModalCliente" class="btn btn-outline btn-sm" type="button">Cerrar</button>
+      </div>
+      <form id="formCliente">
+        <div class="form-row">
+          <div class="field">
+            <label for="clienteEstancia">Estancia / Productor</label>
+            <input id="clienteEstancia" class="input" type="text" required />
+          </div>
+          <div class="field">
+            <label for="clienteDueno">Dueño/a</label>
+            <input id="clienteDueno" class="input" type="text" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="clienteTelefono">Teléfono</label>
+            <input id="clienteTelefono" class="input" type="text" />
+          </div>
+          <div class="field">
+            <label for="clienteUbicacion">Ubicación / Campo</label>
+            <input id="clienteUbicacion" class="input" type="text" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="clienteObjetivo">Objetivo productivo</label>
+          <input id="clienteObjetivo" class="input" type="text" />
+        </div>
+        <div class="field">
+          <label for="clienteObs">Observaciones</label>
+          <input id="clienteObs" class="input" type="text" />
+        </div>
+        <button class="btn btn-coral btn-full" type="submit">Guardar cliente</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Registrar Trabajo (desde cita o perfil de cliente) -->
+  <div id="modalTrabajo" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="section-header">
+        <h3 class="section-title">Registro de trabajo</h3>
+        <button id="cerrarModalTrabajo" class="btn btn-outline btn-sm" type="button">Cerrar</button>
+      </div>
+      <form id="formTrabajo">
+        <input type="hidden" id="trabajoCitaId" />
+        <input type="hidden" id="trabajoClienteId" />
+
+        <div class="form-row">
+          <div class="field">
+            <label for="trabajoFecha">Fecha</label>
+            <input id="trabajoFecha" class="input" type="date" required />
+          </div>
+          <div class="field">
+            <label for="trabajoClienteSelect">Cliente / Estancia</label>
+            <select id="trabajoClienteSelect" class="select" required></select>
+          </div>
+          <div class="field">
+            <label for="trabajoTipo">Tipo de trabajo</label>
+            <select id="trabajoTipo" class="select">
+              <option value="Inseminación">Inseminación</option>
+              <option value="Exámenes andrológicos a toros">Exámenes andrológicos a toros</option>
+              <option value="Ecografías">Ecografías</option>
+              <option value="Palpación">Palpación</option>
+              <option value="Selección de hembras">Selección de hembras</option>
+              <option value="Selección de toros">Selección de toros</option>
+              <option value="Consultoría general">Consultoría general</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="camposDinamicosTrabajo" class="dynamic-box"></div>
+
+        <div class="field">
+          <label for="trabajoHallazgos">Hallazgos y detalles</label>
+          <textarea id="trabajoHallazgos" class="textarea" rows="3"></textarea>
+        </div>
+        <div class="field">
+          <label for="trabajoInsumos">Insumos utilizados</label>
+          <input id="trabajoInsumos" class="input" type="text" />
+        </div>
+        <button class="btn btn-coral btn-full" type="submit">Guardar trabajo</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Barra inferior fija (solo 2 pantallas) -->
+  <nav class="bottom-nav" aria-label="Navegación principal">
+    <button class="nav-item active" data-target="view-inicio" type="button">Inicio</button>
+    <button class="nav-item" data-target="view-clientes" type="button">Clientes</button>
   </nav>
 
   <script src="./app.js"></script>
