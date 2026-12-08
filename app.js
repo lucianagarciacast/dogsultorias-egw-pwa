@@ -1,6 +1,6 @@
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
-  STORAGE_KEY: 'dogsultorias_egw_v5_state'
+  STORAGE_KEY: 'dogsultorias_egw_v6_state'
 };
 
 const CAMPOS_POR_SERVICIO = {
@@ -13,6 +13,51 @@ const CAMPOS_POR_SERVICIO = {
   'Consultoría general': ['Estado de pasturas y carga animal', 'Manejo sanitario y nutricional', 'Recomendación según objetivo del cliente']
 };
 
+function normalizeDateStr(val) {
+  if (!val) return '';
+  if (typeof val === 'string') {
+    const clean = val.trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(clean)) return clean.slice(0, 10);
+    const parsed = new Date(clean);
+    if (!Number.isNaN(parsed.getTime())) {
+      const y = parsed.getFullYear();
+      const m = String(parsed.getMonth() + 1).padStart(2, '0');
+      const d = String(parsed.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    return clean;
+  }
+  const dt = new Date(val);
+  if (!Number.isNaN(dt.getTime())) {
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  return '';
+}
+
+function normalizeTimeStr(val) {
+  if (!val) return '';
+  if (typeof val === 'string') {
+    const clean = val.trim();
+    const match = clean.match(/^(\d{1,2}):(\d{2})/);
+    if (match) {
+      return `${String(match[1]).padStart(2, '0')}:${match[2]}`;
+    }
+    const parsed = new Date(clean);
+    if (!Number.isNaN(parsed.getTime())) {
+      return `${String(parsed.getHours()).padStart(2, '0')}:${String(parsed.getMinutes()).padStart(2, '0')}`;
+    }
+    return clean;
+  }
+  const dt = new Date(val);
+  if (!Number.isNaN(dt.getTime())) {
+    return `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+  }
+  return '';
+}
+
 function getTodayStr() {
   const now = new Date();
   const y = now.getFullYear();
@@ -23,6 +68,7 @@ function getTodayStr() {
 
 let state = {
   isOnline: navigator.onLine,
+  isSyncing: false,
   selectedDate: getTodayStr(),
   calendarYear: new Date().getFullYear(),
   calendarMonth: new Date().getMonth(),
@@ -38,14 +84,41 @@ let state = {
   sentAlerts: {}
 };
 
+function normalizeRemoteCita(c) {
+  let alertas = [];
+  if (Array.isArray(c.alertas_horas)) {
+    alertas = c.alertas_horas.map((n) => Number(n)).filter((n) => !Number.isNaN(n));
+  } else if (typeof c.alertas_horas === 'string' && c.alertas_horas.trim() !== '') {
+    alertas = c.alertas_horas
+      .split(',')
+      .map((n) => Number(n.trim()))
+      .filter((n) => !Number.isNaN(n));
+  }
+
+  return Object.assign({}, c, {
+    fecha: normalizeDateStr(c.fecha),
+    hora_inicio: normalizeTimeStr(c.hora_inicio),
+    hora_fin: normalizeTimeStr(c.hora_fin),
+    alertas_horas: alertas,
+    estado_sincronizacion: 'sincronizado'
+  });
+}
+
+function normalizeRemoteTrabajo(t) {
+  return Object.assign({}, t, {
+    fecha: normalizeDateStr(t.fecha),
+    estado_sincronizacion: 'sincronizado'
+  });
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      state.citas = Array.isArray(parsed.citas) ? parsed.citas : [];
+      state.citas = (Array.isArray(parsed.citas) ? parsed.citas : []).map(normalizeRemoteCita);
       state.clientes = Array.isArray(parsed.clientes) ? parsed.clientes : [];
-      state.trabajos = Array.isArray(parsed.trabajos) ? parsed.trabajos : [];
+      state.trabajos = (Array.isArray(parsed.trabajos) ? parsed.trabajos : []).map(normalizeRemoteTrabajo);
       state.deleted = parsed.deleted || { citas: [], clientes: [], trabajos: [] };
       state.sentAlerts = parsed.sentAlerts || {};
     }
@@ -66,6 +139,14 @@ function saveState(shouldRender = true) {
     })
   );
   if (shouldRender) renderAll();
+}
+
+function setSyncSpinner(active) {
+  state.isSyncing = active;
+  const sp = document.getElementById('syncSpinner');
+  const btn = document.getElementById('btnSyncNow');
+  if (sp) sp.classList.toggle('active', active);
+  if (btn) btn.disabled = active;
 }
 
 function getPendientesCount() {
@@ -94,10 +175,12 @@ function updateConnectionBadge() {
   }
 }
 
-/* Sincronización multidispositivo con Google Sheets */
 async function sincronizarConGoogle() {
   if (!state.isOnline) return;
   if (!CONFIG.APPS_SCRIPT_URL || CONFIG.APPS_SCRIPT_URL.startsWith('TU_URL_')) return;
+  if (state.isSyncing) return;
+
+  setSyncSpinner(true);
 
   const pendientesCitas = state.citas.filter((i) => i.estado_sincronizacion !== 'sincronizado');
   const pendientesClientes = state.clientes.filter((i) => i.estado_sincronizacion !== 'sincronizado');
@@ -125,6 +208,9 @@ async function sincronizarConGoogle() {
         })
       });
 
+      // Breve espera para que Google Sheets aplique el append/upsert antes de leer
+      await new Promise((r) => setTimeout(r, 900));
+
       state.citas.forEach((i) => { i.estado_sincronizacion = 'sincronizado'; });
       state.clientes.forEach((i) => { i.estado_sincronizacion = 'sincronizado'; });
       state.trabajos.forEach((i) => { i.estado_sincronizacion = 'sincronizado'; });
@@ -135,9 +221,15 @@ async function sincronizarConGoogle() {
     if (res.ok) {
       const remote = await res.json();
       if (remote && remote.ok) {
-        if (Array.isArray(remote.clientes)) state.clientes = remote.clientes;
-        if (Array.isArray(remote.citas)) state.citas = remote.citas;
-        if (Array.isArray(remote.trabajos)) state.trabajos = remote.trabajos;
+        if (Array.isArray(remote.clientes) && (remote.clientes.length > 0 || state.clientes.length === 0)) {
+          state.clientes = remote.clientes;
+        }
+        if (Array.isArray(remote.citas) && (remote.citas.length > 0 || state.citas.length === 0)) {
+          state.citas = remote.citas.map(normalizeRemoteCita);
+        }
+        if (Array.isArray(remote.trabajos) && (remote.trabajos.length > 0 || state.trabajos.length === 0)) {
+          state.trabajos = remote.trabajos.map(normalizeRemoteTrabajo);
+        }
       }
     }
 
@@ -145,10 +237,11 @@ async function sincronizarConGoogle() {
   } catch (err) {
     console.warn('Error de sincronización:', err);
     saveState(true);
+  } finally {
+    setSyncSpinner(false);
   }
 }
 
-/* Notificaciones ("Dogsultorias EGW") y recordatorios */
 async function solicitarPermisoNotificacion() {
   if ('Notification' in window && Notification.permission === 'default') {
     try {
@@ -230,13 +323,23 @@ function citaYaInicio(cita) {
   return !Number.isNaN(inicioDt.getTime()) && new Date() >= inicioDt;
 }
 
-function diaTienePendiente(isoDate) {
-  return state.citas.some(
-    (c) => c.fecha === isoDate && citaYaInicio(c) && !state.trabajos.some((t) => t.cita_id === c.id)
+/* Rojo: día con cita o trabajo ya registrado. Amarillo: solo trabajo que falta por cargar */
+function getDayDotFlags(isoDate) {
+  const citasDelDia = state.citas.filter((c) => c.fecha === isoDate);
+  const trabajosDelDia = state.trabajos.filter((t) => t.fecha === isoDate);
+
+  const faltaCargarTrabajo = citasDelDia.some(
+    (c) => citaYaInicio(c) && !state.trabajos.some((t) => t.cita_id === c.id)
   );
+
+  const tieneCitaOTrabajoRegistrado = citasDelDia.length > 0 || trabajosDelDia.length > 0;
+
+  return {
+    rojo: tieneCitaOTrabajoRegistrado,
+    amarillo: faltaCargarTrabajo
+  };
 }
 
-/* Carrusel y calendario mensual expandido con puntos */
 function buildDayCarousel() {
   const cont = document.getElementById('dayCarousel');
   if (!cont) return;
@@ -249,9 +352,8 @@ function buildDayCarousel() {
     const iso = d.toISOString().slice(0, 10);
     const dow = d.toLocaleDateString('es-PY', { weekday: 'short' }).replace('.', '');
     const dom = d.getDate();
-    const tieneCita = state.citas.some((c) => c.fecha === iso);
-    const tienePend = diaTienePendiente(iso);
-    dias.push({ iso, dow, dom, tieneCita, tienePend });
+    const flags = getDayDotFlags(iso);
+    dias.push({ iso, dow, dom, ...flags });
   }
 
   cont.innerHTML = dias
@@ -260,8 +362,8 @@ function buildDayCarousel() {
         <span class="dow">${item.dow}</span>
         <span class="dom">${item.dom}</span>
         <span class="dots-row">
-          ${item.tieneCita ? '<i class="dot-cita"></i>' : ''}
-          ${item.tienePend ? '<i class="dot-pendiente"></i>' : ''}
+          ${item.rojo ? '<i class="dot-rojo"></i>' : ''}
+          ${item.amarillo ? '<i class="dot-amarillo"></i>' : ''}
         </span>
       </button>`
     )
@@ -301,14 +403,13 @@ function buildExpandedCalendar() {
     const iso = `${y}-${m}-${d}`;
     const inMonth = curr.getMonth() === state.calendarMonth;
     const isSelected = iso === state.selectedDate;
-    const tieneCita = state.citas.some((c) => c.fecha === iso);
-    const tienePend = diaTienePendiente(iso);
+    const flags = getDayDotFlags(iso);
 
     html += `<button class="cal-day-btn ${!inMonth ? 'muted' : ''} ${isSelected ? 'selected' : ''}" type="button" data-date="${iso}">
       <span>${curr.getDate()}</span>
       <span class="dots-row">
-        ${tieneCita ? '<i class="dot-cita"></i>' : ''}
-        ${tienePend ? '<i class="dot-pendiente"></i>' : ''}
+        ${flags.rojo ? '<i class="dot-rojo"></i>' : ''}
+        ${flags.amarillo ? '<i class="dot-amarillo"></i>' : ''}
       </span>
     </button>`;
   }
@@ -368,11 +469,11 @@ function renderCitasDia() {
             <div class="item-title">${c.cliente_estancia} — ${c.tipo_trabajo}</div>
             <div class="item-meta">${c.hora_inicio} a ${c.hora_fin} ${c.dueno ? `· Dueño/a: ${c.dueno}` : ''} ${c.notas ? `· ${c.notas}` : ''}</div>
             ${alertasTxt ? `<div class="item-meta">${alertasTxt}</div>` : ''}
-            ${c.alerta_personalizada ? `<div class="item-meta">Alerta personalizada: ${c.alerta_personalizada.replace('T', ' ')}</div>` : ''}
+            ${c.alerta_personalizada ? `<div class="item-meta">Alerta personalizada: ${String(c.alerta_personalizada).replace('T', ' ')}</div>` : ''}
           </div>
           <div class="menu-wrap">
-            <button class="dots-btn" type="button" onclick="toggleMenu('${c.id}')" aria-label="Opciones">⋮</button>
-            <div id="menu_${c.id}" class="dots-menu">
+            <button class="dots-btn" type="button" onclick="toggleMenu('cita_${c.id}', event)" aria-label="Opciones">⋮</button>
+            <div id="menu_cita_${c.id}" class="dots-menu">
               <button type="button" onclick="abrirEditarCita('${c.id}')">Editar cita</button>
               <button type="button" onclick="abrirRegistrarTrabajoDesdeCita('${c.id}')">Registrar trabajo</button>
               <button type="button" class="danger" onclick="eliminarCita('${c.id}')">Eliminar cita</button>
@@ -394,11 +495,12 @@ function renderCitasDia() {
     .join('');
 }
 
-function toggleMenu(id) {
+function toggleMenu(menuKey, ev) {
+  if (ev) ev.stopPropagation();
   document.querySelectorAll('.dots-menu').forEach((m) => {
-    if (m.id !== `menu_${id}`) m.classList.remove('open');
+    if (m.id !== `menu_${menuKey}`) m.classList.remove('open');
   });
-  document.getElementById(`menu_${id}`)?.classList.toggle('open');
+  document.getElementById(`menu_${menuKey}`)?.classList.toggle('open');
 }
 
 function overlaps(inicioA, finA, inicioB, finB) {
@@ -557,7 +659,6 @@ function handleCitaSubmit(e) {
   if (state.isOnline) sincronizarConGoogle();
 }
 
-/* Clientes, confirmación al eliminar, teléfono numérico, buscador y perfil */
 function crearClienteObjeto({ estancia, dueno, telefono, ubicacion, objetivo, obs }) {
   const soloNumeros = String(telefono || '').replace(/\D+/g, '');
   return {
@@ -572,23 +673,61 @@ function crearClienteObjeto({ estancia, dueno, telefono, ubicacion, objetivo, ob
   };
 }
 
+function abrirNuevoClienteModal() {
+  document.getElementById('modalClienteTitulo').textContent = 'Nuevo cliente';
+  document.getElementById('clienteEditId').value = '';
+  document.getElementById('formCliente').reset();
+  document.getElementById('modalCliente').classList.add('open');
+}
+
+function abrirEditarCliente(clienteId, ev) {
+  if (ev) ev.stopPropagation();
+  document.querySelectorAll('.dots-menu').forEach((m) => m.classList.remove('open'));
+  const cl = state.clientes.find((i) => i.id === clienteId);
+  if (!cl) return;
+
+  document.getElementById('modalClienteTitulo').textContent = 'Editar cliente';
+  document.getElementById('clienteEditId').value = cl.id;
+  document.getElementById('clienteEstancia').value = cl.nombre_productor_estancia || '';
+  document.getElementById('clienteDueno').value = cl.dueno || '';
+  document.getElementById('clienteTelefono').value = cl.telefono_contacto || '';
+  document.getElementById('clienteUbicacion').value = cl.ubicacion_campo || '';
+  document.getElementById('clienteObjetivo').value = cl.objetivo_productivo || '';
+  document.getElementById('clienteObs').value = cl.observaciones || '';
+  document.getElementById('modalCliente').classList.add('open');
+}
+
 function handleClienteSubmit(e) {
   e.preventDefault();
+  const editId = document.getElementById('clienteEditId').value;
   const estancia = document.getElementById('clienteEstancia').value.trim();
   const dueno = document.getElementById('clienteDueno').value.trim();
+  const soloNumeros = String(document.getElementById('clienteTelefono').value || '').replace(/\D+/g, '');
+  const ubicacion = document.getElementById('clienteUbicacion').value.trim();
+  const objetivo = document.getElementById('clienteObjetivo').value.trim();
+  const obs = document.getElementById('clienteObs').value.trim();
   if (!estancia) return;
 
-  const nuevo = crearClienteObjeto({
-    estancia,
-    dueno,
-    telefono: document.getElementById('clienteTelefono').value,
-    ubicacion: document.getElementById('clienteUbicacion').value,
-    objetivo: document.getElementById('clienteObjetivo').value,
-    obs: document.getElementById('clienteObs').value
-  });
+  if (editId) {
+    const idx = state.clientes.findIndex((i) => i.id === editId);
+    if (idx !== -1) {
+      state.clientes[idx] = Object.assign({}, state.clientes[idx], {
+        nombre_productor_estancia: estancia,
+        dueno,
+        telefono_contacto: soloNumeros,
+        ubicacion_campo: ubicacion,
+        objetivo_productivo: objetivo,
+        observaciones: obs,
+        estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
+      });
+      state.selectedClientId = editId;
+    }
+  } else {
+    const nuevo = crearClienteObjeto({ estancia, dueno, telefono: soloNumeros, ubicacion, objetivo, obs });
+    state.clientes.push(nuevo);
+    state.selectedClientId = nuevo.id;
+  }
 
-  state.clientes.push(nuevo);
-  state.selectedClientId = nuevo.id;
   document.getElementById('modalCliente').classList.remove('open');
   e.target.reset();
   saveState(true);
@@ -625,6 +764,7 @@ function handleGuardarInlineCliente() {
 
 function eliminarCliente(clienteId, ev) {
   if (ev) ev.stopPropagation();
+  document.querySelectorAll('.dots-menu').forEach((m) => m.classList.remove('open'));
   const cl = state.clientes.find((i) => i.id === clienteId);
   if (!cl) return;
   if (!confirm(`¿Estás seguro de que querés eliminar a "${cl.nombre_productor_estancia}"?`)) return;
@@ -671,9 +811,15 @@ function renderClientes() {
               <div class="item-title">${cl.nombre_productor_estancia}</div>
               <div class="item-meta">Dueño/a: ${cl.dueno || 'No especificado'} · ${cl.ubicacion_campo || 'Sin ubicación'}</div>
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;">
               <button class="btn btn-outline btn-sm" type="button" onclick="event.stopPropagation(); exportarClienteIndividualXlsx('${cl.id}')">Exportar</button>
-              <button class="btn btn-outline btn-sm" style="color:#991B1B;" type="button" onclick="eliminarCliente('${cl.id}', event)">Eliminar</button>
+              <div class="menu-wrap">
+                <button class="dots-btn" type="button" onclick="toggleMenu('cli_${cl.id}', event)" aria-label="Opciones">⋮</button>
+                <div id="menu_cli_${cl.id}" class="dots-menu">
+                  <button type="button" onclick="abrirEditarCliente('${cl.id}', event)">Editar cliente</button>
+                  <button type="button" class="danger" onclick="eliminarCliente('${cl.id}', event)">Eliminar cliente</button>
+                </div>
+              </div>
             </div>
           </div>
           <div class="item-badges">
@@ -756,7 +902,7 @@ function renderPerfilCliente() {
                   <div>
                     <div class="item-title">${t.tipo_trabajo} — ${t.fecha}</div>
                     <div class="item-meta">${t.hallazgos_detalles || 'Sin observaciones'} ${t.insumos ? `· Insumos: ${t.insumos}` : ''}</div>
-                    ${t.recordatorio_seguimiento ? `<div class="item-meta">Recordatorio futuro: ${t.recordatorio_seguimiento.replace('T', ' ')}</div>` : ''}
+                    ${t.recordatorio_seguimiento ? `<div class="item-meta">Recordatorio futuro: ${String(t.recordatorio_seguimiento).replace('T', ' ')}</div>` : ''}
                   </div>
                   <button class="btn btn-outline btn-sm" type="button" onclick="exportarTrabajoIndividualXlsx('${t.id}')">Exportar</button>
                 </div>
@@ -768,7 +914,6 @@ function renderPerfilCliente() {
   `;
 }
 
-/* Trabajos */
 function renderCamposDinamicos() {
   const tipo = document.getElementById('trabajoTipo')?.value || 'Inseminación';
   const box = document.getElementById('camposDinamicosTrabajo');
@@ -861,7 +1006,6 @@ function handleTrabajoSubmit(e) {
   if (state.isOnline) sincronizarConGoogle();
 }
 
-/* Exportación a Excel (.xlsx) */
 function writeXlsx(filename, sheetsData) {
   if (typeof XLSX === 'undefined') {
     alert('No se pudo cargar la librería de exportación.');
@@ -1010,7 +1154,6 @@ document.addEventListener('DOMContentLoaded', () => {
   renderAll();
   revisarAlertasYRecordatorios();
 
-  // Restringir campos de teléfono a números únicamente
   document.querySelectorAll('.phone-only').forEach((inp) => {
     inp.addEventListener('input', () => {
       inp.value = inp.value.replace(/\D+/g, '');
@@ -1061,9 +1204,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnGuardarInlineCliente').addEventListener('click', handleGuardarInlineCliente);
   document.getElementById('formCita').addEventListener('submit', handleCitaSubmit);
 
-  document.getElementById('btnAbrirNuevoCliente').addEventListener('click', () => {
-    document.getElementById('modalCliente').classList.add('open');
-  });
+  document.getElementById('btnAbrirNuevoCliente').addEventListener('click', abrirNuevoClienteModal);
   document.getElementById('cerrarModalCliente').addEventListener('click', () => {
     document.getElementById('modalCliente').classList.remove('open');
   });
@@ -1095,10 +1236,8 @@ document.addEventListener('DOMContentLoaded', () => {
     updateConnectionBadge();
   });
 
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest('.menu-wrap')) {
-      document.querySelectorAll('.dots-menu').forEach((m) => m.classList.remove('open'));
-    }
+  document.addEventListener('click', () => {
+    document.querySelectorAll('.dots-menu').forEach((m) => m.classList.remove('open'));
   });
 
   setInterval(revisarAlertasYRecordatorios, 60000);
