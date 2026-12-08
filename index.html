@@ -3,104 +3,117 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dogsultorias EGW — Prototipo PWA</title>
+  <title>Dogsultorias EGW — Gestión Veterinaria</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#E44332" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="review-banner">
-    PROTOTIPO PARA REVISIÓN — DR. ERNESTO GARCÍA (CUENTA ÚNICA · MODO OFFLINE / NUBE)
+  <div class="review-strip">
+    MODO PROTOTIPO OPERATIVO — DR. ERNESTO GARCÍA · CUENTA ÚNICA · OFFLINE / NUBE
   </div>
 
   <header class="app-header">
-    <div class="header-top">
-      <div class="brand-box">
-        <div class="brand-emblem" aria-hidden="true">
-          <svg width="26" height="26" viewBox="0 0 36 36" fill="none">
-            <path d="M9 9C6 9 4 12 5 15C6 18 9 18 10 16" stroke="#E44332" stroke-width="2.5" stroke-linecap="round"/>
-            <path d="M27 9C30 9 32 12 31 15C30 18 27 18 26 16" stroke="#E44332" stroke-width="2.5" stroke-linecap="round"/>
-            <path d="M10 12C10 8 26 8 26 12L24 25L18 30L12 25L10 12Z" stroke="#000000" stroke-width="2.4" fill="#FFFFFF"/>
-            <circle cx="15" cy="18" r="1.5" fill="#4A4A4A"/>
-            <circle cx="21" cy="18" r="1.5" fill="#4A4A4A"/>
+    <div class="header-inner">
+      <div class="brand-wrap">
+        <div class="logo-badge" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 36 36" fill="none">
+            <path d="M9 9C5.5 9 3.5 12 4.5 15.5C5.5 18.5 8.5 18.5 10 16" stroke="#E44332" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M27 9C30.5 9 32.5 12 31.5 15.5C30.5 18.5 27.5 18.5 26 16" stroke="#E44332" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M10 12C10 7.5 26 7.5 26 12L24 25L18 30.5L12 25L10 12Z" stroke="#000000" stroke-width="2.4" fill="#FFFFFF"/>
+            <circle cx="15" cy="18" r="1.6" fill="#4A4A4A"/>
+            <circle cx="21" cy="18" r="1.6" fill="#4A4A4A"/>
           </svg>
         </div>
         <div>
-          <div class="brand-title">Dogsultorias EGW</div>
-          <div class="brand-subtitle">Dr. Ernesto García — Consultoría Veterinaria</div>
+          <div class="brand-name">
+            Dogsultorias EGW
+            <span class="brand-tag">PWA Campo</span>
+          </div>
+          <div class="brand-sub">Dr. Ernesto García — Consultoría Veterinaria Independiente</div>
         </div>
       </div>
 
-      <div class="header-actions">
-        <button id="syncStatusBtn" class="status-pill" type="button" title="Cambiar o revisar estado de conexión">
-          <span class="status-dot"></span>
+      <div class="header-controls">
+        <button id="syncStatusBtn" class="net-pill" type="button" title="Alternar o revisar conexión">
+          <span class="net-dot"></span>
           <span id="syncStatusText">En línea</span>
         </button>
-        <button id="btnSyncNow" class="btn-sync-top" type="button">Sincronizar</button>
+        <button id="btnSyncNow" class="sync-btn" type="button">Sincronizar</button>
       </div>
     </div>
   </header>
 
-  <main class="app-main">
-    <!-- Inicio / Hoy -->
-    <section id="view-hoy" class="section-view active">
-      <div class="card accent-coral">
-        <h2 class="card-title">Inicio / Hoy — Resumen operativo</h2>
-        <p>Vista general del día para el <strong>Dr. Ernesto García</strong>. Agendá citas sin solapamientos, centralizá clientes y registrá los 7 trabajos de campo con guardado <em>offline</em> y sincronización a Google Sheets.</p>
-        <div class="stats-grid">
-          <div class="stat-box">
-            <div class="stat-label">Citas agendadas</div>
-            <div id="statCitas" class="stat-value">0</div>
+  <main class="container">
+    <!-- VISTA 1: INICIO / HOY -->
+    <section id="view-hoy" class="view-panel active">
+      <div class="card card-coral">
+        <div class="section-header">
+          <h2 class="section-title">Inicio / Hoy — Panel del Dr. Ernesto García</h2>
+          <button class="btn btn-outline btn-sm" type="button" onclick="descargarTodoGeneral()">Descargar respaldo completo (.csv)</button>
+        </div>
+        <p class="section-desc">
+          Gestión centralizada sin cuentas múltiples: agendamiento anti-solapamiento, ficha de clientes y registro de los 7 servicios con respaldo <em>offline</em> y sincronización a Google Sheets.
+        </p>
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Citas agendadas</div>
+            <div id="statCitas" class="kpi-num">0</div>
           </div>
-          <div class="stat-box">
-            <div class="stat-label">Clientes / Estancias</div>
-            <div id="statClientes" class="stat-value">0</div>
+          <div class="kpi-card dark-accent">
+            <div class="kpi-label">Clientes / Estancias</div>
+            <div id="statClientes" class="kpi-num">0</div>
           </div>
-          <div class="stat-box">
-            <div class="stat-label">Trabajos registrados</div>
-            <div id="statTrabajos" class="stat-value">0</div>
+          <div class="kpi-card">
+            <div class="kpi-label">Trabajos realizados</div>
+            <div id="statTrabajos" class="kpi-num">0</div>
           </div>
-          <div class="stat-box">
-            <div class="stat-label">Pendientes de sync</div>
-            <div id="statPendientes" class="stat-value">0</div>
+          <div class="kpi-card dark-accent">
+            <div class="kpi-label">Pendientes sync</div>
+            <div id="statPendientes" class="kpi-num">0</div>
           </div>
         </div>
       </div>
 
-      <div class="card">
-        <h3 class="card-title">Notificaciones y recordatorios</h3>
-        <p id="notificacionesResumen">Sin alertas pendientes por el momento.</p>
+      <div class="card card-charcoal">
+        <h3 class="section-title">Notificaciones y alertas de agenda</h3>
+        <p id="notificacionesResumen" class="section-desc" style="margin-top:8px;margin-bottom:0;">
+          Sin notificaciones pendientes por el momento.
+        </p>
       </div>
     </section>
 
-    <!-- Agenda -->
-    <section id="view-agenda" class="section-view">
-      <div class="card accent-coral">
-        <h2 class="card-title">Agenda y validación anti-solapamiento</h2>
-        <div id="agendaError" class="alert-error"></div>
+    <!-- VISTA 2: AGENDA -->
+    <section id="view-agenda" class="view-panel">
+      <div class="card card-coral">
+        <div class="section-header">
+          <h2 class="section-title">Agenda y control anti-solapamiento</h2>
+          <button class="btn btn-dark btn-sm" type="button" onclick="descargarCitasGeneral()">Descargar citas (.csv)</button>
+        </div>
+        <div id="agendaError" class="alert-box"></div>
         <form id="formCita">
-          <div class="form-grid">
-            <div class="form-group">
+          <div class="form-row">
+            <div class="field">
               <label for="citaFecha">Fecha</label>
-              <input id="citaFecha" class="form-control" type="date" required />
+              <input id="citaFecha" class="input" type="date" required />
             </div>
-            <div class="form-group">
+            <div class="field">
               <label for="citaInicio">Hora de inicio</label>
-              <input id="citaInicio" class="form-control" type="time" required />
+              <input id="citaInicio" class="input" type="time" required />
             </div>
-            <div class="form-group">
+            <div class="field">
               <label for="citaFin">Hora de fin</label>
-              <input id="citaFin" class="form-control" type="time" required />
+              <input id="citaFin" class="input" type="time" required />
             </div>
           </div>
-          <div class="form-grid">
-            <div class="form-group">
+          <div class="form-row">
+            <div class="field">
               <label for="citaCliente">Cliente / Estancia</label>
-              <input id="citaCliente" class="form-control" type="text" placeholder="Ej. Estancia Santa Clara" required />
+              <input id="citaCliente" class="input" type="text" placeholder="Ej. Estancia Santa Clara" required />
             </div>
-            <div class="form-group">
-              <label for="citaServicio">Tipo de trabajo</label>
-              <select id="citaServicio" class="form-control">
+            <div class="field">
+              <label for="citaServicio">Servicio veterinario</label>
+              <select id="citaServicio" class="select">
                 <option value="Inseminación">Inseminación</option>
                 <option value="Exámenes andrológicos a toros">Exámenes andrológicos a toros</option>
                 <option value="Ecografías">Ecografías</option>
@@ -111,68 +124,85 @@
               </select>
             </div>
           </div>
-          <button class="btn btn-primary" type="submit">Guardar cita</button>
+          <div class="field">
+            <label for="citaNotas">Notas de visita</label>
+            <input id="citaNotas" class="input" type="text" placeholder="Ej. Potrero norte, llevar ecógrafo" />
+          </div>
+          <button class="btn btn-coral btn-full" type="submit">Agendar cita</button>
         </form>
       </div>
 
-      <div class="card">
-        <h3 class="card-title">Citas programadas</h3>
+      <div class="card card-charcoal">
+        <h3 class="section-title" style="margin-bottom:10px;">Citas programadas</h3>
         <div id="listaCitas">No hay citas cargadas todavía.</div>
       </div>
     </section>
 
-    <!-- Clientes -->
-    <section id="view-clientes" class="section-view">
-      <div class="card accent-coral">
-        <h2 class="card-title">Base centralizada de clientes</h2>
+    <!-- VISTA 3: CLIENTES -->
+    <section id="view-clientes" class="view-panel">
+      <div class="card card-coral">
+        <div class="section-header">
+          <h2 class="section-title">Base centralizada de clientes</h2>
+          <button class="btn btn-dark btn-sm" type="button" onclick="descargarClientesGeneral()">Descargar clientes (.csv)</button>
+        </div>
         <form id="formCliente">
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="clienteNombre">Nombre del productor o estancia</label>
-              <input id="clienteNombre" class="form-control" type="text" required />
+          <div class="form-row">
+            <div class="field">
+              <label for="clienteNombre">Productor / Estancia</label>
+              <input id="clienteNombre" class="input" type="text" required />
             </div>
-            <div class="form-group">
-              <label for="clienteTelefono">Teléfono / contacto</label>
-              <input id="clienteTelefono" class="form-control" type="text" />
+            <div class="field">
+              <label for="clienteTelefono">Teléfono / WhatsApp</label>
+              <input id="clienteTelefono" class="input" type="text" placeholder="Ej. 0981 000 000" />
             </div>
           </div>
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="clienteUbicacion">Ubicación / campo</label>
-              <input id="clienteUbicacion" class="form-control" type="text" />
+          <div class="form-row">
+            <div class="field">
+              <label for="clienteUbicacion">Ubicación / Zona / Campo</label>
+              <input id="clienteUbicacion" class="input" type="text" placeholder="Ej. San Pedro - Cruce Liberación" />
             </div>
-            <div class="form-group">
+            <div class="field">
               <label for="clienteObjetivo">Objetivo productivo</label>
-              <input id="clienteObjetivo" class="form-control" type="text" placeholder="Ej. Cría, recría, genética" />
+              <input id="clienteObjetivo" class="input" type="text" placeholder="Ej. Cría, genética, recría" />
             </div>
           </div>
-          <button class="btn btn-primary" type="submit">Guardar cliente</button>
+          <div class="field">
+            <label for="clienteObs">Observaciones del establecimiento</label>
+            <input id="clienteObs" class="input" type="text" />
+          </div>
+          <button class="btn btn-coral btn-full" type="submit">Guardar cliente</button>
         </form>
       </div>
 
-      <div class="card">
-        <h3 class="card-title">Clientes registrados</h3>
+      <div class="card card-charcoal">
+        <div class="section-header">
+          <h3 class="section-title">Clientes registrados</h3>
+          <input id="buscarClienteInput" class="input" style="max-width:260px;padding:7px 10px;font-size:0.84rem;" type="search" placeholder="Buscar cliente o zona..." />
+        </div>
         <div id="listaClientes">No hay clientes cargados todavía.</div>
       </div>
     </section>
 
-    <!-- Trabajos -->
-    <section id="view-trabajos" class="section-view">
-      <div class="card accent-coral">
-        <h2 class="card-title">Registro de trabajos (7 servicios)</h2>
+    <!-- VISTA 4: TRABAJOS -->
+    <section id="view-trabajos" class="view-panel">
+      <div class="card card-coral">
+        <div class="section-header">
+          <h2 class="section-title">Registro técnico de los 7 trabajos</h2>
+          <button class="btn btn-dark btn-sm" type="button" onclick="descargarTrabajosGeneral()">Descargar trabajos (.csv)</button>
+        </div>
         <form id="formTrabajo">
-          <div class="form-grid">
-            <div class="form-group">
+          <div class="form-row">
+            <div class="field">
               <label for="trabajoFecha">Fecha</label>
-              <input id="trabajoFecha" class="form-control" type="date" required />
+              <input id="trabajoFecha" class="input" type="date" required />
             </div>
-            <div class="form-group">
+            <div class="field">
               <label for="trabajoCliente">Cliente / Estancia</label>
-              <input id="trabajoCliente" class="form-control" type="text" required />
+              <input id="trabajoCliente" class="input" type="text" required />
             </div>
-            <div class="form-group">
+            <div class="field">
               <label for="trabajoTipo">Tipo de trabajo</label>
-              <select id="trabajoTipo" class="form-control">
+              <select id="trabajoTipo" class="select">
                 <option value="Inseminación">Inseminación</option>
                 <option value="Exámenes andrológicos a toros">Exámenes andrológicos a toros</option>
                 <option value="Ecografías">Ecografías</option>
@@ -183,31 +213,43 @@
               </select>
             </div>
           </div>
-          <div class="form-group">
-            <label for="trabajoHallazgos">Hallazgos / detalles</label>
-            <textarea id="trabajoHallazgos" class="form-control" rows="3"></textarea>
+
+          <!-- Campos dinámicos según el trabajo elegido -->
+          <div id="camposDinamicosTrabajo" class="dynamic-box"></div>
+
+          <div class="field">
+            <label for="trabajoHallazgos">Hallazgos y observaciones generales</label>
+            <textarea id="trabajoHallazgos" class="textarea" rows="3" placeholder="Detalle técnico de lo realizado..."></textarea>
           </div>
-          <div class="form-group">
-            <label for="trabajoInsumos">Insumos utilizados</label>
-            <input id="trabajoInsumos" class="form-control" type="text" />
+          <div class="field">
+            <label for="trabajoInsumos">Insumos / materiales utilizados</label>
+            <input id="trabajoInsumos" class="input" type="text" placeholder="Ej. Pajuelas, dispositivos, guantes, hormonas..." />
           </div>
-          <button class="btn btn-primary" type="submit">Registrar trabajo</button>
+          <button class="btn btn-coral btn-full" type="submit">Registrar trabajo</button>
         </form>
       </div>
 
-      <div class="card">
-        <h3 class="card-title">Historial de trabajos</h3>
+      <div class="card card-charcoal">
+        <h3 class="section-title" style="margin-bottom:10px;">Historial de trabajos realizados</h3>
         <div id="listaTrabajos">No hay trabajos registrados todavía.</div>
       </div>
     </section>
   </main>
 
-  <!-- Barra de navegación inferior FIJA -->
-  <nav class="bottom-nav" aria-label="Navegación principal">
-    <button class="nav-btn active" data-target="view-hoy" type="button">Inicio / Hoy</button>
-    <button class="nav-btn" data-target="view-agenda" type="button">Agenda</button>
-    <button class="nav-btn" data-target="view-clientes" type="button">Clientes</button>
-    <button class="nav-btn" data-target="view-trabajos" type="button">Trabajos</button>
+  <!-- Barra inferior fija -->
+  <nav class="bottom-nav" aria-label="Menú principal">
+    <button class="nav-item active" data-target="view-hoy" type="button">
+      <span>Inicio / Hoy</span>
+    </button>
+    <button class="nav-item" data-target="view-agenda" type="button">
+      <span>Agenda</span>
+    </button>
+    <button class="nav-item" data-target="view-clientes" type="button">
+      <span>Clientes</span>
+    </button>
+    <button class="nav-item" data-target="view-trabajos" type="button">
+      <span>Trabajos</span>
+    </button>
   </nav>
 
   <script src="./app.js"></script>
