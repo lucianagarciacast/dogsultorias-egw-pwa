@@ -6,6 +6,7 @@
   <title>Dogsultorias EGW</title>
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#E44332" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23FFFFFF' stroke='%23E44332' stroke-width='2.5'/%3E%3Cpath d='M9 9C5.5 9 3.5 12 4.5 15.5C5.5 18.5 8.5 18.5 10 16' stroke='%23E44332' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3Cpath d='M27 9C30.5 9 32.5 12 31.5 15.5C30.5 18.5 27.5 18.5 26 16' stroke='%23E44332' stroke-width='2.6' stroke-linecap='round' fill='none'/%3E%3Cpath d='M10 12C10 7.5 26 7.5 26 12L24 25L18 30.5L12 25L10 12Z' stroke='%23000000' stroke-width='2.4' fill='%23FFFFFF'/%3E%3Ccircle cx='15' cy='18' r='1.6' fill='%234A4A4A'/%3E%3Ccircle cx='21' cy='18' r='1.6' fill='%234A4A4A'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./styles.css" />
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
@@ -33,13 +34,15 @@
           <span class="net-dot"></span>
           <span id="syncStatusText">En línea</span>
         </button>
-        <button id="btnSyncNow" class="sync-btn" type="button">Sincronizar</button>
+        <div class="sync-wrap">
+          <button id="btnSyncNow" class="sync-btn" type="button">Sincronizar</button>
+          <span id="syncSpinner" class="spinner" aria-hidden="true"></span>
+        </div>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- PANTALLA INICIO -->
     <section id="view-inicio" class="view-panel active">
       <div class="day-strip-card">
         <div class="day-strip-top">
@@ -60,8 +63,8 @@
           </div>
           <div id="calGrid" class="cal-grid"></div>
           <div class="cal-legend">
-            <span><i class="dot-cita"></i> Día con cita</span>
-            <span><i class="dot-pendiente"></i> Trabajo pendiente / marcado</span>
+            <span><i class="dot-rojo"></i> Día con cita o trabajo ya registrado</span>
+            <span><i class="dot-amarillo"></i> Trabajo que falta por cargar</span>
           </div>
         </div>
       </div>
@@ -75,7 +78,6 @@
       </div>
     </section>
 
-    <!-- PANTALLA CLIENTES -->
     <section id="view-clientes" class="view-panel">
       <div class="card card-coral">
         <div class="section-header">
@@ -100,7 +102,6 @@
 
   <button id="fabNuevaCita" class="fab-btn" type="button" title="Nueva cita" aria-label="Nueva cita">+</button>
 
-  <!-- Modal: Crear / Editar Cita -->
   <div id="modalCita" class="modal-backdrop">
     <div class="modal-card">
       <div class="section-header">
@@ -201,14 +202,14 @@
     </div>
   </div>
 
-  <!-- Modal: Nuevo Cliente -->
   <div id="modalCliente" class="modal-backdrop">
     <div class="modal-card">
       <div class="section-header">
-        <h3 class="section-title">Nuevo cliente</h3>
+        <h3 id="modalClienteTitulo" class="section-title">Nuevo cliente</h3>
         <button id="cerrarModalCliente" class="btn btn-outline btn-sm" type="button">Cerrar</button>
       </div>
       <form id="formCliente">
+        <input type="hidden" id="clienteEditId" />
         <div class="form-row">
           <div class="field">
             <label for="clienteEstancia">Estancia / Productor</label>
@@ -242,7 +243,6 @@
     </div>
   </div>
 
-  <!-- Modal: Registrar Trabajo -->
   <div id="modalTrabajo" class="modal-backdrop">
     <div class="modal-card">
       <div class="section-header">
