@@ -1,15 +1,45 @@
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
-  STORAGE_KEY: 'dogsultorias_egw_v6_state'
+  STORAGE_KEY: 'dogsultorias_egw_v7_state'
 };
 
+const SERVICIOS_CONOCIDOS = [
+  'GDR (selección de hembras)',
+  'D0 IATF',
+  'D8 IATF',
+  'IATF',
+  'Aspiración folicular',
+  'FIV',
+  'TETF receptoras (Transferencia de embriones a tiempo fijo)',
+  'Super ovulación de donantes',
+  'Selección de donantes',
+  'Selección de receptoras',
+  'Selección toros jóvenes',
+  'Andrología',
+  'Colecta para congelamiento con VA',
+  'Colecta para congelamiento con vaca',
+  'Ecografías',
+  'Palpación',
+  'Consultoría general'
+];
+
 const CAMPOS_POR_SERVICIO = {
-  'Inseminación': ['Protocolo / Tipo (IATF o celo natural)', 'Cantidad de vientres inseminados', 'Toro / Genética utilizada'],
-  'Exámenes andrológicos a toros': ['Cantidad de toros evaluados', 'Circunferencia escrotal / Calidad seminal', 'Aptos vs. No aptos'],
+  'GDR (selección de hembras)': ['Cantidad de hembras evaluadas', 'Categoría / Condición corporal', 'Hembras aptas / Observaciones'],
+  'D0 IATF': ['Cantidad de vientres iniciados', 'Dispositivo / Tratamiento aplicado', 'Observaciones del lote'],
+  'D8 IATF': ['Cantidad de vientres revisados', 'Retiro / Aplicación realizada', 'Observaciones del lote'],
+  'IATF': ['Cantidad de vientres inseminados', 'Toro / Partida de semen', 'Observaciones de celo / manejo'],
+  'Aspiración folicular': ['Cantidad de donantes aspiradas', 'Oocitos recuperados / Calidad', 'Observaciones del procedimiento'],
+  'FIV': ['Oocitos fertilizados / Embriones producidos', 'Donante / Toro', 'Observaciones de laboratorio / envío'],
+  'TETF receptoras (Transferencia de embriones a tiempo fijo)': ['Cantidad de receptoras transferidas', 'Cuerpo lúteo / Sincronización', 'Embriones transferidos / Observaciones'],
+  'Super ovulación de donantes': ['Cantidad de donantes en protocolo', 'Dosis / Esfuerzo ovárico', 'Observaciones del manejo'],
+  'Selección de donantes': ['Cantidad evaluada / Seleccionadas', 'Antecedentes / Mérito genético', 'Observaciones'],
+  'Selección de receptoras': ['Cantidad evaluada / Seleccionadas', 'Ciclicidad / Condición corporal', 'Observaciones'],
+  'Selección toros jóvenes': ['Cantidad evaluada / Seleccionados', 'Raza / Peso / Desarrollo', 'Observaciones'],
+  'Andrología': ['Cantidad de toros evaluados', 'Circunferencia escrotal / Motilidad / Morfología', 'Aptos vs. No aptos'],
+  'Colecta para congelamiento con VA': ['Cantidad de toros colectados', 'Dosis congeladas / Evaluación seminal', 'Observaciones'],
+  'Colecta para congelamiento con vaca': ['Cantidad de toros colectados', 'Dosis congeladas / Evaluación seminal', 'Observaciones'],
   'Ecografías': ['Cantidad de hembras revisadas', 'Preñadas vs. Vacías (%)', 'Días de gestación promedio'],
   'Palpación': ['Cantidad de vientres palpados', 'Estado reproductivo / Ciclicidad', 'Condición corporal promedio'],
-  'Selección de hembras': ['Cantidad evaluada / Seleccionadas', 'Categoría (vaquillas, vacas)', 'Criterio fenotípico / productivo'],
-  'Selección de toros': ['Cantidad evaluada / Seleccionados', 'Raza / Línea genética', 'Aplomos y conformación'],
   'Consultoría general': ['Estado de pasturas y carga animal', 'Manejo sanitario y nutricional', 'Recomendación según objetivo del cliente']
 };
 
@@ -208,7 +238,6 @@ async function sincronizarConGoogle() {
         })
       });
 
-      // Breve espera para que Google Sheets aplique el append/upsert antes de leer
       await new Promise((r) => setTimeout(r, 900));
 
       state.citas.forEach((i) => { i.estado_sincronizacion = 'sincronizado'; });
@@ -242,6 +271,75 @@ async function sincronizarConGoogle() {
   }
 }
 
+/* Selección manual de servicio o trabajo */
+function syncCitaServicioManual() {
+  const sel = document.getElementById('citaServicio');
+  const box = document.getElementById('citaServicioManualBox');
+  if (!sel || !box) return;
+  box.style.display = sel.value === '__MANUAL__' ? 'block' : 'none';
+}
+
+function getCitaServicioValor() {
+  const sel = document.getElementById('citaServicio').value;
+  if (sel === '__MANUAL__') {
+    return document.getElementById('citaServicioManual').value.trim();
+  }
+  return sel;
+}
+
+function setCitaServicioValor(valor) {
+  const sel = document.getElementById('citaServicio');
+  const manualInp = document.getElementById('citaServicioManual');
+  if (!sel || !manualInp) return;
+
+  if (SERVICIOS_CONOCIDOS.includes(valor)) {
+    sel.value = valor;
+    manualInp.value = '';
+  } else if (valor) {
+    sel.value = '__MANUAL__';
+    manualInp.value = valor;
+  } else {
+    sel.value = 'GDR (selección de hembras)';
+    manualInp.value = '';
+  }
+  syncCitaServicioManual();
+}
+
+function syncTrabajoTipoManual() {
+  const sel = document.getElementById('trabajoTipo');
+  const box = document.getElementById('trabajoTipoManualBox');
+  if (!sel || !box) return;
+  box.style.display = sel.value === '__MANUAL__' ? 'block' : 'none';
+}
+
+function getTrabajoTipoValor() {
+  const sel = document.getElementById('trabajoTipo').value;
+  if (sel === '__MANUAL__') {
+    return document.getElementById('trabajoTipoManual').value.trim() || 'Trabajo manual';
+  }
+  return sel;
+}
+
+function setTrabajoTipoValor(valor) {
+  const sel = document.getElementById('trabajoTipo');
+  const manualInp = document.getElementById('trabajoTipoManual');
+  if (!sel || !manualInp) return;
+
+  if (SERVICIOS_CONOCIDOS.includes(valor)) {
+    sel.value = valor;
+    manualInp.value = '';
+  } else if (valor) {
+    sel.value = '__MANUAL__';
+    manualInp.value = valor;
+  } else {
+    sel.value = 'GDR (selección de hembras)';
+    manualInp.value = '';
+  }
+  syncTrabajoTipoManual();
+  renderCamposDinamicos();
+}
+
+/* Notificaciones ("Dogsultorias EGW") y recordatorios */
 async function solicitarPermisoNotificacion() {
   if ('Notification' in window && Notification.permission === 'default') {
     try {
@@ -323,7 +421,6 @@ function citaYaInicio(cita) {
   return !Number.isNaN(inicioDt.getTime()) && new Date() >= inicioDt;
 }
 
-/* Rojo: día con cita o trabajo ya registrado. Amarillo: solo trabajo que falta por cargar */
 function getDayDotFlags(isoDate) {
   const citasDelDia = state.citas.filter((c) => c.fecha === isoDate);
   const trabajosDelDia = state.trabajos.filter((t) => t.fecha === isoDate);
@@ -529,6 +626,7 @@ function abrirNuevaCita() {
   document.getElementById('citaFecha').value = state.selectedDate || getTodayStr();
   document.getElementById('citaInicio').value = '';
   document.getElementById('citaFin').value = '';
+  setCitaServicioValor('GDR (selección de hembras)');
   document.getElementById('citaAlertaPersonalizada').value = '';
   document.getElementById('citaNotas').value = '';
   document.getElementById('citaError').style.display = 'none';
@@ -547,7 +645,7 @@ function abrirEditarCita(citaId) {
   document.getElementById('citaFecha').value = c.fecha;
   document.getElementById('citaInicio').value = c.hora_inicio;
   document.getElementById('citaFin').value = c.hora_fin;
-  document.getElementById('citaServicio').value = c.tipo_trabajo;
+  setCitaServicioValor(c.tipo_trabajo);
   document.getElementById('citaAlertaPersonalizada').value = c.alerta_personalizada || '';
   document.getElementById('citaNotas').value = c.notas || '';
   document.getElementById('citaError').style.display = 'none';
@@ -582,12 +680,12 @@ function handleCitaSubmit(e) {
   const horaInicio = document.getElementById('citaInicio').value;
   const horaFin = document.getElementById('citaFin').value;
   const clienteId = document.getElementById('citaClienteSelect').value;
-  const tipoTrabajo = document.getElementById('citaServicio').value;
+  const tipoTrabajo = getCitaServicioValor();
   const alertaPersonalizada = document.getElementById('citaAlertaPersonalizada').value;
   const notas = document.getElementById('citaNotas').value.trim();
 
-  if (!fecha || !horaInicio || !horaFin || !clienteId) {
-    errBox.textContent = 'Completá fecha, horario y cliente (o creá uno con "+ Nuevo cliente").';
+  if (!fecha || !horaInicio || !horaFin || !clienteId || !tipoTrabajo) {
+    errBox.textContent = 'Completá fecha, horario, cliente y servicio (o escribí el servicio manual).';
     errBox.style.display = 'block';
     return;
   }
@@ -915,10 +1013,10 @@ function renderPerfilCliente() {
 }
 
 function renderCamposDinamicos() {
-  const tipo = document.getElementById('trabajoTipo')?.value || 'Inseminación';
+  const tipo = getTrabajoTipoValor();
   const box = document.getElementById('camposDinamicosTrabajo');
   if (!box) return;
-  const campos = CAMPOS_POR_SERVICIO[tipo] || [];
+  const campos = CAMPOS_POR_SERVICIO[tipo] || ['Detalle del trabajo realizado', 'Cantidad / Animales involucrados', 'Observaciones / Resultados'];
   box.innerHTML = `
     <div class="dynamic-title">Detalle específico: ${tipo}</div>
     <div class="form-row">
@@ -943,13 +1041,12 @@ function abrirRegistrarTrabajoDesdeCita(citaId) {
   document.getElementById('trabajoCitaId').value = cita.id;
   document.getElementById('trabajoClienteId').value = cita.cliente_id || '';
   document.getElementById('trabajoFecha').value = cita.fecha || getTodayStr();
-  document.getElementById('trabajoTipo').value = cita.tipo_trabajo || 'Inseminación';
   document.getElementById('trabajoHallazgos').value = '';
   document.getElementById('trabajoInsumos').value = '';
   document.getElementById('trabajoRecordatorioFutura').value = '';
 
   poblarSelectClientes('trabajoClienteSelect', cita.cliente_id || '');
-  renderCamposDinamicos();
+  setTrabajoTipoValor(cita.tipo_trabajo || 'GDR (selección de hembras)');
   document.getElementById('modalTrabajo').classList.add('open');
 }
 
@@ -963,7 +1060,7 @@ function abrirRegistrarTrabajoParaCliente(clienteId) {
   document.getElementById('trabajoRecordatorioFutura').value = '';
 
   poblarSelectClientes('trabajoClienteSelect', clienteId);
-  renderCamposDinamicos();
+  setTrabajoTipoValor('GDR (selección de hembras)');
   document.getElementById('modalTrabajo').classList.add('open');
 }
 
@@ -972,8 +1069,8 @@ function handleTrabajoSubmit(e) {
   const citaId = document.getElementById('trabajoCitaId').value;
   const fecha = document.getElementById('trabajoFecha').value;
   const clienteId = document.getElementById('trabajoClienteSelect').value;
-  const tipo = document.getElementById('trabajoTipo').value;
-  if (!fecha || !clienteId) return;
+  const tipo = getTrabajoTipoValor();
+  if (!fecha || !clienteId || !tipo) return;
 
   const cl = state.clientes.find((item) => item.id === clienteId);
   const extras = Array.from(document.querySelectorAll('.dyn-input'))
@@ -1160,6 +1257,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  document.getElementById('citaServicio').addEventListener('change', syncCitaServicioManual);
+  document.getElementById('trabajoTipo').addEventListener('change', () => {
+    syncTrabajoTipoManual();
+    renderCamposDinamicos();
+  });
+  document.getElementById('trabajoTipoManual').addEventListener('input', renderCamposDinamicos);
+
   document.getElementById('btnPrevMonth').addEventListener('click', () => {
     state.calendarMonth -= 1;
     if (state.calendarMonth < 0) {
@@ -1213,7 +1317,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('cerrarModalTrabajo').addEventListener('click', () => {
     document.getElementById('modalTrabajo').classList.remove('open');
   });
-  document.getElementById('trabajoTipo').addEventListener('change', renderCamposDinamicos);
   document.getElementById('formTrabajo').addEventListener('submit', handleTrabajoSubmit);
 
   document.getElementById('buscarClienteInput').addEventListener('input', renderClientes);
