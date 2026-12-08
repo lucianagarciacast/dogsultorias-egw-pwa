@@ -53,47 +53,51 @@
         <div id="dayCarousel" class="day-carousel"></div>
 
         <div id="calendarExpandBox" class="calendar-expand-box">
-          <div class="field" style="margin-bottom:0;">
-            <label for="fullCalendarInput">Elegir cualquier fecha</label>
-            <input id="fullCalendarInput" class="input" type="date" />
+          <div class="cal-header">
+            <button id="btnPrevMonth" class="btn btn-outline btn-sm" type="button">&lt;</button>
+            <div id="calMonthLabel" class="cal-month-title"></div>
+            <button id="btnNextMonth" class="btn btn-outline btn-sm" type="button">&gt;</button>
+          </div>
+          <div id="calGrid" class="cal-grid"></div>
+          <div class="cal-legend">
+            <span><i class="dot-cita"></i> Día con cita</span>
+            <span><i class="dot-pendiente"></i> Trabajo pendiente / marcado</span>
           </div>
         </div>
       </div>
 
       <div class="card card-coral">
         <div class="section-header">
-          <h2 id="tituloDiaCitas" class="section-title">Citas del día</h2>
-          <button class="btn btn-outline btn-sm" type="button" onclick="exportarCitasXlsx()">Exportar citas (.xlsx)</button>
+          <h2 id="tituloDiaCitas" class="section-title">Citas de hoy</h2>
+          <button class="btn btn-outline btn-sm" type="button" onclick="exportarCitasXlsx()">Exportar</button>
         </div>
         <div id="listaCitasDia">Cargando...</div>
       </div>
     </section>
 
-    <!-- PANTALLA CLIENTES (incluye perfil con trabajos realizados y carga de trabajo pendiente) -->
+    <!-- PANTALLA CLIENTES -->
     <section id="view-clientes" class="view-panel">
       <div class="card card-coral">
         <div class="section-header">
           <h2 class="section-title">Clientes</h2>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn btn-outline btn-sm" type="button" onclick="exportarClientesXlsx()">Clientes (.xlsx)</button>
-            <button class="btn btn-dark btn-sm" type="button" onclick="exportarTrabajosXlsx()">Trabajos (.xlsx)</button>
+            <button class="btn btn-outline btn-sm" type="button" onclick="exportarClientesXlsx()">Exportar clientes</button>
+            <button class="btn btn-dark btn-sm" type="button" onclick="exportarTrabajosXlsx()">Exportar trabajos</button>
             <button id="btnAbrirNuevoCliente" class="btn btn-coral btn-sm" type="button">+ Nuevo cliente</button>
           </div>
         </div>
 
         <div class="field" style="margin-bottom:12px;">
-          <input id="buscarClienteInput" class="input" type="search" placeholder="Buscar por nombre de estancia o dueño/a..." />
+          <input id="buscarClienteInput" class="input" type="search" placeholder="Buscar por estancia o dueño/a..." />
         </div>
 
         <div id="listaClientes">No hay clientes registrados todavía.</div>
       </div>
 
-      <!-- Perfil del cliente seleccionado -->
       <div id="perfilClienteCard" class="card card-charcoal" style="display:none;"></div>
     </section>
   </main>
 
-  <!-- Botón redondo flotante (+) para agregar una cita directamente -->
   <button id="fabNuevaCita" class="fab-btn" type="button" title="Nueva cita" aria-label="Nueva cita">+</button>
 
   <!-- Modal: Crear / Editar Cita -->
@@ -136,29 +140,29 @@
           <div class="dynamic-title">Agregar nuevo cliente</div>
           <div class="form-row">
             <div class="field">
-              <label for="inlineEstancia">Nombre de la estancia / productor</label>
-              <input id="inlineEstancia" class="input" type="text" placeholder="Ej. Estancia El Porvenir" />
+              <label for="inlineEstancia">Estancia / Productor</label>
+              <input id="inlineEstancia" class="input" type="text" />
             </div>
             <div class="field">
               <label for="inlineDueno">Dueño/a</label>
-              <input id="inlineDueno" class="input" type="text" placeholder="Ej. María González" />
+              <input id="inlineDueno" class="input" type="text" />
             </div>
           </div>
           <div class="form-row">
             <div class="field">
-              <label for="inlineTelefono">Teléfono</label>
-              <input id="inlineTelefono" class="input" type="text" placeholder="Ej. 0981 123 456" />
+              <label for="inlineTelefono">Teléfono (solo números)</label>
+              <input id="inlineTelefono" class="input phone-only" type="tel" inputmode="numeric" pattern="[0-9]*" />
             </div>
             <div class="field">
               <label for="inlineUbicacion">Ubicación / Campo</label>
-              <input id="inlineUbicacion" class="input" type="text" placeholder="Ej. San Pedro" />
+              <input id="inlineUbicacion" class="input" type="text" />
             </div>
           </div>
           <div class="field" style="margin-bottom:8px;">
             <label for="inlineObjetivo">Objetivo productivo</label>
-            <input id="inlineObjetivo" class="input" type="text" placeholder="Ej. Cría y genética" />
+            <input id="inlineObjetivo" class="input" type="text" />
           </div>
-          <button id="btnGuardarInlineCliente" class="btn btn-dark btn-sm" type="button">Guardar y seleccionar cliente</button>
+          <button id="btnGuardarInlineCliente" class="btn btn-dark btn-sm" type="button">Guardar y seleccionar</button>
         </div>
 
         <div class="field">
@@ -183,11 +187,13 @@
             <label class="alert-check-chip"><input type="checkbox" class="alerta-chk" value="6" /> 6 hs</label>
             <label class="alert-check-chip"><input type="checkbox" class="alerta-chk" value="3" /> 3 hs</label>
           </div>
+          <label for="citaAlertaPersonalizada" style="margin-top:6px;">Horario personalizado de alerta (opcional)</label>
+          <input id="citaAlertaPersonalizada" class="input" type="datetime-local" />
         </div>
 
         <div class="field">
           <label for="citaNotas">Notas</label>
-          <input id="citaNotas" class="input" type="text" placeholder="Observaciones para la visita..." />
+          <input id="citaNotas" class="input" type="text" />
         </div>
 
         <button class="btn btn-coral btn-full" type="submit">Guardar cita</button>
@@ -195,7 +201,7 @@
     </div>
   </div>
 
-  <!-- Modal: Nuevo Cliente completo -->
+  <!-- Modal: Nuevo Cliente -->
   <div id="modalCliente" class="modal-backdrop">
     <div class="modal-card">
       <div class="section-header">
@@ -215,8 +221,8 @@
         </div>
         <div class="form-row">
           <div class="field">
-            <label for="clienteTelefono">Teléfono</label>
-            <input id="clienteTelefono" class="input" type="text" />
+            <label for="clienteTelefono">Teléfono (solo números)</label>
+            <input id="clienteTelefono" class="input phone-only" type="tel" inputmode="numeric" pattern="[0-9]*" />
           </div>
           <div class="field">
             <label for="clienteUbicacion">Ubicación / Campo</label>
@@ -236,7 +242,7 @@
     </div>
   </div>
 
-  <!-- Modal: Registrar Trabajo (desde cita o perfil de cliente) -->
+  <!-- Modal: Registrar Trabajo -->
   <div id="modalTrabajo" class="modal-backdrop">
     <div class="modal-card">
       <div class="section-header">
@@ -280,12 +286,15 @@
           <label for="trabajoInsumos">Insumos utilizados</label>
           <input id="trabajoInsumos" class="input" type="text" />
         </div>
+        <div class="field">
+          <label for="trabajoRecordatorioFutura">Notificación futura personalizada (opcional, ej. hablar con el dueño/a)</label>
+          <input id="trabajoRecordatorioFutura" class="input" type="datetime-local" />
+        </div>
         <button class="btn btn-coral btn-full" type="submit">Guardar trabajo</button>
       </form>
     </div>
   </div>
 
-  <!-- Barra inferior fija (solo 2 pantallas) -->
   <nav class="bottom-nav" aria-label="Navegación principal">
     <button class="nav-item active" data-target="view-inicio" type="button">Inicio</button>
     <button class="nav-item" data-target="view-clientes" type="button">Clientes</button>
