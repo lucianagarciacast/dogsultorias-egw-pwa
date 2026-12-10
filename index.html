@@ -30,6 +30,7 @@
       </div>
 
       <div class="header-controls">
+        <span id="lastSyncText" class="brand-sub">Última sync: nunca</span>
         <button id="syncStatusBtn" class="net-pill" type="button" title="Cambiar estado de conexión">
           <span class="net-dot"></span>
           <span id="syncStatusText">En línea</span>
@@ -271,14 +272,18 @@
     </div>
   </div>
 
-  <!-- Modal: Registrar Trabajo -->
+  <!-- Modal: Registrar / Editar Trabajo -->
   <div id="modalTrabajo" class="modal-backdrop">
     <div class="modal-card">
       <div class="section-header">
-        <h3 class="section-title">Registro de trabajo</h3>
+        <h3 id="modalTrabajoTitulo" class="section-title">Registro de trabajo</h3>
         <button id="cerrarModalTrabajo" class="btn btn-outline btn-sm" type="button">Cerrar</button>
       </div>
+
+      <div id="trabajoError" class="alert-box"></div>
+
       <form id="formTrabajo">
+        <input type="hidden" id="trabajoEditId" />
         <input type="hidden" id="trabajoCitaId" />
         <input type="hidden" id="trabajoClienteId" />
 
