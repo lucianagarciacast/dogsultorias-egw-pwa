@@ -1,6 +1,6 @@
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
-  STORAGE_KEY: 'dogsultorias_egw_v10_state'
+  STORAGE_KEY: 'dogsultorias_egw_v11_state'
 };
 
 const SERVICIOS_CONOCIDOS = [
@@ -104,17 +104,30 @@ function getTodayStr() {
   return `${y}-${m}-${d}`;
 }
 
-function formatNowLabel() {
-  const d = new Date();
-  const fecha = d.toLocaleDateString('es-PY', { day: '2-digit', month: '2-digit' });
-  const hora = d.toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit' });
-  return `${fecha} ${hora}`;
+function formatTiempoTranscurrido(timestamp) {
+  if (!timestamp || typeof timestamp !== 'number' || Number.isNaN(timestamp)) {
+    return 'nunca';
+  }
+  const diffMs = Math.max(0, Date.now() - timestamp);
+  const diffHoras = Math.floor(diffMs / (1000 * 60 * 60));
+
+  if (diffHoras < 24) {
+    if (diffHoras === 0) {
+      const diffMin = Math.floor(diffMs / (1000 * 60));
+      if (diffMin <= 1) return 'hace menos de 1 hora';
+      return `hace ${diffMin} min`;
+    }
+    return diffHoras === 1 ? 'hace 1 hora' : `hace ${diffHoras} horas`;
+  }
+
+  const diffDias = Math.floor(diffHoras / 24);
+  return diffDias === 1 ? 'hace 1 día' : `hace ${diffDias} días`;
 }
 
 let state = {
   isOnline: navigator.onLine,
   isSyncing: false,
-  lastSync: '',
+  lastSyncTimestamp: null,
   selectedDate: getTodayStr(),
   calendarYear: new Date().getFullYear(),
   calendarMonth: new Date().getMonth(),
@@ -166,7 +179,7 @@ function loadState() {
     const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      state.lastSync = parsed.lastSync || '';
+      state.lastSyncTimestamp = typeof parsed.lastSyncTimestamp === 'number' ? parsed.lastSyncTimestamp : null;
       state.citas = (Array.isArray(parsed.citas) ? parsed.citas : []).map(normalizeRemoteCita);
       state.clientes = (Array.isArray(parsed.clientes) ? parsed.clientes : []).map((cl) =>
         Object.assign({}, cl, { id: String(cl.id || '') })
@@ -184,7 +197,7 @@ function saveState(shouldRender = true) {
   localStorage.setItem(
     CONFIG.STORAGE_KEY,
     JSON.stringify({
-      lastSync: state.lastSync,
+      lastSyncTimestamp: state.lastSyncTimestamp,
       citas: state.citas,
       clientes: state.clientes,
       trabajos: state.trabajos,
@@ -198,7 +211,7 @@ function saveState(shouldRender = true) {
 function renderLastSyncBadge() {
   const el = document.getElementById('lastSyncText');
   if (!el) return;
-  el.textContent = state.lastSync ? `Última sync: ${state.lastSync}` : 'Última sync: nunca';
+  el.textContent = `Últ. sincronización: ${formatTiempoTranscurrido(state.lastSyncTimestamp)}`;
 }
 
 function setSyncSpinner(active) {
@@ -290,7 +303,7 @@ async function sincronizarConGoogle() {
         if (Array.isArray(remote.trabajos) && (remote.trabajos.length > 0 || state.trabajos.length === 0)) {
           state.trabajos = remote.trabajos.map(normalizeRemoteTrabajo);
         }
-        state.lastSync = formatNowLabel();
+        state.lastSyncTimestamp = Date.now();
       }
     }
 
@@ -695,13 +708,20 @@ function renderCitasDia() {
       editBtn.textContent = 'Editar trabajo';
       editBtn.addEventListener('click', () => abrirEditarTrabajo(trabajoVinculado.id));
       badgesDiv.appendChild(editBtn);
-    } else {
+    } else if (yaInicio) {
       const regBtn = document.createElement('button');
-      regBtn.className = yaInicio ? 'btn btn-coral btn-sm' : 'btn btn-outline btn-sm';
+      regBtn.className = 'pill pill-work';
+      regBtn.style.border = 'none';
+      regBtn.style.cursor = 'pointer';
       regBtn.type = 'button';
-      regBtn.textContent = yaInicio ? 'Registrar trabajo (pendiente)' : 'Registrar trabajo';
+      regBtn.textContent = 'Registro de trabajo (cargar)';
       regBtn.addEventListener('click', () => abrirRegistrarTrabajoDesdeCita(c.id));
       badgesDiv.appendChild(regBtn);
+    } else {
+      const b1 = document.createElement('span');
+      b1.className = 'pill pill-service';
+      b1.textContent = 'Cita programada';
+      badgesDiv.appendChild(b1);
     }
 
     const syncBadge = document.createElement('span');
@@ -1185,9 +1205,11 @@ function renderPerfilCliente() {
       txt.textContent = `${cp.fecha} (${cp.hora_inicio}) — ${cp.tipo_trabajo}`;
 
       const btnLoad = document.createElement('button');
-      btnLoad.className = 'btn btn-coral btn-sm';
+      btnLoad.className = 'pill pill-work';
+      btnLoad.style.border = 'none';
+      btnLoad.style.cursor = 'pointer';
       btnLoad.type = 'button';
-      btnLoad.textContent = 'Cargar trabajo';
+      btnLoad.textContent = 'Registro de trabajo (cargar)';
       btnLoad.addEventListener('click', () => abrirRegistrarTrabajoDesdeCita(cp.id));
 
       row.appendChild(txt);
@@ -1226,28 +1248,51 @@ function renderPerfilCliente() {
         ${t.recordatorio_seguimiento ? `<div class="item-meta">Recordatorio futuro: ${String(t.recordatorio_seguimiento).replace('T', ' ')}</div>` : ''}
       `;
 
-      const btns = document.createElement('div');
-      btns.style.display = 'flex';
-      btns.style.gap = '6px';
-      btns.style.flexWrap = 'wrap';
+      const menuWrap = document.createElement('div');
+      menuWrap.className = 'menu-wrap';
+
+      const dotsBtn = document.createElement('button');
+      dotsBtn.className = 'dots-btn';
+      dotsBtn.type = 'button';
+      dotsBtn.setAttribute('aria-label', 'Opciones');
+      dotsBtn.textContent = '⋮';
+
+      const menuDiv = document.createElement('div');
+      menuDiv.className = 'dots-menu';
 
       const btnEditT = document.createElement('button');
-      btnEditT.className = 'btn btn-outline btn-sm';
       btnEditT.type = 'button';
-      btnEditT.textContent = 'Editar';
-      btnEditT.addEventListener('click', () => abrirEditarTrabajo(t.id));
+      btnEditT.textContent = 'Editar trabajo';
+      btnEditT.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        closeAllMenus();
+        abrirEditarTrabajo(t.id);
+      });
 
       const btnExpT = document.createElement('button');
-      btnExpT.className = 'btn btn-outline btn-sm';
       btnExpT.type = 'button';
       btnExpT.textContent = 'Exportar';
-      btnExpT.addEventListener('click', () => exportarTrabajoIndividualXlsx(t.id));
+      btnExpT.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        closeAllMenus();
+        exportarTrabajoIndividualXlsx(t.id);
+      });
 
-      btns.appendChild(btnEditT);
-      btns.appendChild(btnExpT);
+      menuDiv.appendChild(btnEditT);
+      menuDiv.appendChild(btnExpT);
+
+      dotsBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const wasOpen = menuDiv.classList.contains('open');
+        closeAllMenus();
+        if (!wasOpen) menuDiv.classList.add('open');
+      });
+
+      menuWrap.appendChild(dotsBtn);
+      menuWrap.appendChild(menuDiv);
 
       top.appendChild(info);
-      top.appendChild(btns);
+      top.appendChild(menuWrap);
       item.appendChild(top);
       card.appendChild(item);
     });
@@ -1640,6 +1685,9 @@ document.addEventListener('DOMContentLoaded', () => {
     closeAllMenus();
   });
 
-  setInterval(revisarAlertasYRecordatorios, 60000);
+  setInterval(() => {
+    revisarAlertasYRecordatorios();
+    renderLastSyncBadge();
+  }, 60000);
   if (state.isOnline) sincronizarConGoogle();
 });
