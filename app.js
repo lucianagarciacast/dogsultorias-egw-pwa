@@ -1,6 +1,6 @@
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
-  STORAGE_KEY: 'dogsultorias_egw_v13_state'
+  STORAGE_KEY: 'dogsultorias_egw_v14_state'
 };
 
 const SERVICIOS_CONOCIDOS = [
@@ -288,26 +288,27 @@ async function sincronizarConGoogle() {
       state.clientes.forEach((i) => { i.estado_sincronizacion = 'sincronizado'; });
       state.trabajos.forEach((i) => { i.estado_sincronizacion = 'sincronizado'; });
       state.deleted = { citas: [], clientes: [], trabajos: [] };
-    }
-
-    const res = await fetch(CONFIG.APPS_SCRIPT_URL);
-    if (res.ok) {
-      const remote = await res.json();
-      if (remote && remote.ok) {
-        if (Array.isArray(remote.clientes) && (remote.clientes.length > 0 || state.clientes.length === 0)) {
-          state.clientes = remote.clientes.map((cl) => Object.assign({}, cl, { id: String(cl.id || '') }));
+      state.lastSyncTimestamp = Date.now();
+      saveState(true);
+    } else {
+      const res = await fetch(CONFIG.APPS_SCRIPT_URL);
+      if (res.ok) {
+        const remote = await res.json();
+        if (remote && remote.ok) {
+          if (Array.isArray(remote.clientes) && (remote.clientes.length > 0 || state.clientes.length === 0)) {
+            state.clientes = remote.clientes.map((cl) => Object.assign({}, cl, { id: String(cl.id || '') }));
+          }
+          if (Array.isArray(remote.citas) && (remote.citas.length > 0 || state.citas.length === 0)) {
+            state.citas = remote.citas.map(normalizeRemoteCita);
+          }
+          if (Array.isArray(remote.trabajos) && (remote.trabajos.length > 0 || state.trabajos.length === 0)) {
+            state.trabajos = remote.trabajos.map(normalizeRemoteTrabajo);
+          }
+          state.lastSyncTimestamp = Date.now();
+          saveState(true);
         }
-        if (Array.isArray(remote.citas) && (remote.citas.length > 0 || state.citas.length === 0)) {
-          state.citas = remote.citas.map(normalizeRemoteCita);
-        }
-        if (Array.isArray(remote.trabajos) && (remote.trabajos.length > 0 || state.trabajos.length === 0)) {
-          state.trabajos = remote.trabajos.map(normalizeRemoteTrabajo);
-        }
-        state.lastSyncTimestamp = Date.now();
       }
     }
-
-    saveState(true);
   } catch (err) {
     console.warn('Error de sincronización:', err);
     saveState(true);
@@ -1325,12 +1326,18 @@ function renderCamposDinamicos() {
         .map(
           (lbl, idx) => `<div class="field" style="margin-bottom:4px;">
             <label for="dyn_${idx}">${lbl}</label>
-            <input id="dyn_${idx}" class="input dyn-input" data-label="${lbl}" type="text" />
+            <input id="dyn_${idx}" class="input dyn-input" data-label="${lbl}" type="text" value="" />
           </div>`
         )
         .join('')}
     </div>
   `;
+}
+
+function limpiarCamposDinamicos() {
+  document.querySelectorAll('.dyn-input').forEach((inp) => {
+    inp.value = '';
+  });
 }
 
 function resolverClienteIdParaCita(cita) {
@@ -1355,7 +1362,7 @@ function abrirRegistrarTrabajoDesdeCita(citaId) {
   document.getElementById('trabajoError').style.display = 'none';
   document.getElementById('modalTrabajoTitulo').textContent = 'Registro de trabajo';
   document.getElementById('trabajoEditId').value = '';
-  document.getElementById('trabajoCitaId').value = cita.id;
+  document.getElementById('trabajoCitaId').value = String(cita.id);
   document.getElementById('trabajoClienteId').value = clienteResuelto;
   document.getElementById('trabajoFecha').value = fechaCita;
   document.getElementById('trabajoHallazgos').value = '';
@@ -1364,6 +1371,7 @@ function abrirRegistrarTrabajoDesdeCita(citaId) {
 
   poblarSelectClientes('trabajoClienteSelect', clienteResuelto);
   setTrabajoTipoValor(servicioCita);
+  limpiarCamposDinamicos();
   document.getElementById('modalTrabajo').classList.add('open');
 }
 
@@ -1375,7 +1383,7 @@ function abrirRegistrarTrabajoParaCliente(clienteId) {
   document.getElementById('modalTrabajoTitulo').textContent = 'Registro de trabajo';
   document.getElementById('trabajoEditId').value = '';
   document.getElementById('trabajoCitaId').value = '';
-  document.getElementById('trabajoClienteId').value = clienteId;
+  document.getElementById('trabajoClienteId').value = String(clienteId);
   document.getElementById('trabajoFecha').value = fechaBase;
   document.getElementById('trabajoHallazgos').value = '';
   document.getElementById('trabajoInsumos').value = '';
@@ -1383,6 +1391,7 @@ function abrirRegistrarTrabajoParaCliente(clienteId) {
 
   poblarSelectClientes('trabajoClienteSelect', clienteId);
   setTrabajoTipoValor('GDR (selección de hembras)');
+  limpiarCamposDinamicos();
   document.getElementById('modalTrabajo').classList.add('open');
 }
 
@@ -1393,9 +1402,9 @@ function abrirEditarTrabajo(trabajoId) {
 
   document.getElementById('trabajoError').style.display = 'none';
   document.getElementById('modalTrabajoTitulo').textContent = 'Editar trabajo';
-  document.getElementById('trabajoEditId').value = t.id;
-  document.getElementById('trabajoCitaId').value = t.cita_id || '';
-  document.getElementById('trabajoClienteId').value = t.cliente_id || '';
+  document.getElementById('trabajoEditId').value = String(t.id);
+  document.getElementById('trabajoCitaId').value = String(t.cita_id || '');
+  document.getElementById('trabajoClienteId').value = String(t.cliente_id || '');
   document.getElementById('trabajoFecha').value = normalizeDateStr(t.fecha) || getTodayStr();
   document.getElementById('trabajoHallazgos').value = t.hallazgos_detalles || '';
   document.getElementById('trabajoInsumos').value = t.insumos || '';
@@ -1403,6 +1412,7 @@ function abrirEditarTrabajo(trabajoId) {
 
   poblarSelectClientes('trabajoClienteSelect', t.cliente_id || '');
   setTrabajoTipoValor(t.tipo_trabajo || 'GDR (selección de hembras)');
+  limpiarCamposDinamicos();
   document.getElementById('modalTrabajo').classList.add('open');
 }
 
@@ -1470,7 +1480,13 @@ function handleTrabajoSubmit(e) {
 
   state.selectedClientId = clienteId;
   document.getElementById('modalTrabajo').classList.remove('open');
-  e.target.reset();
+  limpiarCamposDinamicos();
+  document.getElementById('trabajoEditId').value = '';
+  document.getElementById('trabajoCitaId').value = '';
+  document.getElementById('trabajoHallazgos').value = '';
+  document.getElementById('trabajoInsumos').value = '';
+  document.getElementById('trabajoRecordatorioFutura').value = '';
+  document.getElementById('trabajoTipoManual').value = '';
   saveState(true);
   if (state.isOnline) sincronizarConGoogle();
 }
