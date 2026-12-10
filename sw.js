@@ -1,10 +1,11 @@
-const CACHE_NAME = 'dogsultorias-egw-v12';
+const CACHE_NAME = 'dogsultorias-egw-v13';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './styles.css',
   './app.js',
-  './manifest.json'
+  './manifest.json',
+  './logo.jpeg'
 ];
 
 self.addEventListener('install', (event) => {
