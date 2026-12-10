@@ -1,6 +1,6 @@
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
-  STORAGE_KEY: 'dogsultorias_egw_v9_state'
+  STORAGE_KEY: 'dogsultorias_egw_v10_state'
 };
 
 const SERVICIOS_CONOCIDOS = [
@@ -589,7 +589,7 @@ function renderCitasDia() {
 
   citasDia.forEach((c) => {
     const yaInicio = citaYaInicio(c);
-    const trabajoVinculado = state.trabajos.find((t) => t.cita_id === c.id);
+    const trabajoVinculado = state.trabajos.find((t) => String(t.cita_id) === String(c.id));
     const trabajoCargado = Boolean(trabajoVinculado);
     const syncOk = c.estado_sincronizacion === 'sincronizado';
     const alertasTxt = Array.isArray(c.alertas_horas) && c.alertas_horas.length
@@ -630,7 +630,6 @@ function renderCitasDia() {
       closeAllMenus();
       abrirEditarCita(c.id);
     });
-
     menuDiv.appendChild(btnEditar);
 
     if (trabajoVinculado) {
@@ -664,7 +663,6 @@ function renderCitasDia() {
       closeAllMenus();
       eliminarCita(c.id);
     });
-
     menuDiv.appendChild(btnEliminar);
 
     dotsBtn.addEventListener('click', (ev) => {
@@ -683,32 +681,33 @@ function renderCitasDia() {
 
     const badgesDiv = document.createElement('div');
     badgesDiv.className = 'item-badges';
+    badgesDiv.style.alignItems = 'center';
 
     if (trabajoCargado) {
-      const b1 = document.createElement('span');
-      b1.className = 'pill pill-sync';
-      b1.textContent = 'Trabajo registrado';
-      badgesDiv.appendChild(b1);
-    } else if (yaInicio) {
-      const b1 = document.createElement('button');
-      b1.className = 'pill pill-work';
-      b1.style.border = 'none';
-      b1.style.cursor = 'pointer';
-      b1.type = 'button';
-      b1.textContent = 'Registro de trabajo (cargar)';
-      b1.addEventListener('click', () => abrirRegistrarTrabajoDesdeCita(c.id));
-      badgesDiv.appendChild(b1);
+      const statusBadge = document.createElement('span');
+      statusBadge.className = 'pill pill-sync';
+      statusBadge.textContent = 'Trabajo registrado';
+      badgesDiv.appendChild(statusBadge);
+
+      const editBtn = document.createElement('button');
+      editBtn.className = 'btn btn-outline btn-sm';
+      editBtn.type = 'button';
+      editBtn.textContent = 'Editar trabajo';
+      editBtn.addEventListener('click', () => abrirEditarTrabajo(trabajoVinculado.id));
+      badgesDiv.appendChild(editBtn);
     } else {
-      const b1 = document.createElement('span');
-      b1.className = 'pill pill-service';
-      b1.textContent = 'Cita programada';
-      badgesDiv.appendChild(b1);
+      const regBtn = document.createElement('button');
+      regBtn.className = yaInicio ? 'btn btn-coral btn-sm' : 'btn btn-outline btn-sm';
+      regBtn.type = 'button';
+      regBtn.textContent = yaInicio ? 'Registrar trabajo (pendiente)' : 'Registrar trabajo';
+      regBtn.addEventListener('click', () => abrirRegistrarTrabajoDesdeCita(c.id));
+      badgesDiv.appendChild(regBtn);
     }
 
-    const b2 = document.createElement('span');
-    b2.className = `pill ${syncOk ? 'pill-sync' : 'pill-pend'}`;
-    b2.textContent = c.estado_sincronizacion || 'pendiente';
-    badgesDiv.appendChild(b2);
+    const syncBadge = document.createElement('span');
+    syncBadge.className = `pill ${syncOk ? 'pill-sync' : 'pill-pend'}`;
+    syncBadge.textContent = c.estado_sincronizacion || 'pendiente';
+    badgesDiv.appendChild(syncBadge);
 
     card.appendChild(badgesDiv);
     cont.appendChild(card);
