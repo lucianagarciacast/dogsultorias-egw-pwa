@@ -1572,3 +1572,605 @@ function renderPerfilCliente() {
         closeAllMenus();
         abrirEditarTrabajo(t.id);
       });
+
+      const btnDelT = document.createElement('button');
+      btnDelT.type = 'button';
+      btnDelT.className = 'danger';
+      btnDelT.textContent = 'Eliminar trabajo';
+      btnDelT.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        closeAllMenus();
+        eliminarTrabajo(t.id);
+      });
+
+      menuDiv.appendChild(btnEditT);
+      menuDiv.appendChild(btnDelT);
+
+      dotsBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const wasOpen = menuDiv.classList.contains('open');
+        closeAllMenus();
+        if (!wasOpen) menuDiv.classList.add('open');
+      });
+
+      menuWrap.appendChild(dotsBtn);
+      menuWrap.appendChild(menuDiv);
+
+      rightControls.appendChild(btnExpT);
+      rightControls.appendChild(menuWrap);
+
+      top.appendChild(info);
+      top.appendChild(rightControls);
+      item.appendChild(top);
+      card.appendChild(item);
+    });
+  }
+}
+
+function ensureHistorialModalBox() {
+  const hallazgosInp = document.getElementById('trabajoHallazgos');
+  if (!hallazgosInp || !hallazgosInp.parentNode) return null;
+
+  let box = document.getElementById('trabajoHistorialPreviewBox');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'trabajoHistorialPreviewBox';
+    box.style.marginBottom = '8px';
+    box.style.padding = '8px 10px';
+    box.style.borderRadius = '8px';
+    box.style.background = '#f8fafc';
+    box.style.border = '1px solid #e2e8f0';
+    box.style.display = 'none';
+    hallazgosInp.parentNode.insertBefore(box, hallazgosInp);
+  }
+  return box;
+}
+
+function renderCamposDinamicos() {
+  const tipo = getTrabajoTipoValor() || 'Trabajo';
+  const box = document.getElementById('camposDinamicosTrabajo');
+  if (!box) return;
+  const campos = CAMPOS_POR_SERVICIO[tipo] || ['Detalle del trabajo realizado', 'Cantidad / Animales involucrados', 'Observaciones / Resultados'];
+  box.innerHTML = `
+    <div class="dynamic-title">Detalle específico: ${escapeHtml(tipo)}</div>
+    <div class="form-row">
+      ${campos
+        .map(
+          (lbl, idx) => `<div class="field" style="margin-bottom:4px;">
+            <label for="dyn_${idx}">${escapeHtml(lbl)}</label>
+            <input id="dyn_${idx}" class="input dyn-input" data-label="${escapeHtml(lbl)}" type="text" value="" />
+          </div>`
+        )
+        .join('')}
+    </div>
+  `;
+}
+
+function limpiarCamposDinamicos() {
+  document.querySelectorAll('.dyn-input').forEach((inp) => {
+    inp.value = '';
+  });
+}
+
+function resolverClienteIdParaCita(cita) {
+  if (cita.cliente_id && state.clientes.some((cl) => String(cl.id) === String(cita.cliente_id))) {
+    return String(cita.cliente_id);
+  }
+  const porNombre = state.clientes.find(
+    (cl) => (cl.nombre_productor_estancia || '').trim() === (cita.cliente_estancia || '').trim()
+  );
+  return porNombre ? String(porNombre.id) : String(cita.cliente_id || '');
+}
+
+function abrirRegistrarTrabajoDesdeCita(citaId) {
+  solicitarPermisoNotificacion();
+  const cita = state.citas.find((c) => String(c.id) === String(citaId));
+  if (!cita) return;
+
+  const clienteResuelto = resolverClienteIdParaCita(cita);
+  const fechaCita = normalizeDateStr(cita.fecha) || state.selectedDate || getTodayStr();
+  const servicioCita = cita.tipo_trabajo || 'GDR (selección de hembras)';
+
+  const histBox = ensureHistorialModalBox();
+  if (histBox) {
+    histBox.innerHTML = '';
+    histBox.style.display = 'none';
+  }
+
+  document.getElementById('trabajoError').style.display = 'none';
+  document.getElementById('modalTrabajoTitulo').textContent = 'Registro de trabajo (1er registro)';
+  document.getElementById('trabajoEditId').value = '';
+  document.getElementById('trabajoCitaId').value = String(cita.id);
+  document.getElementById('trabajoClienteId').value = clienteResuelto;
+  document.getElementById('trabajoFecha').value = fechaCita;
+  document.getElementById('trabajoHallazgos').value = '';
+  document.getElementById('trabajoHallazgos').placeholder = 'Observaciones adicionales del 1er registro (opcional)';
+  document.getElementById('trabajoInsumos').value = '';
+  const recInp = document.getElementById('trabajoRecordatorioFutura');
+  if (recInp) recInp.value = '';
+
+  poblarSelectClientes('trabajoClienteSelect', clienteResuelto);
+  setTrabajoTipoValor(servicioCita);
+  limpiarCamposDinamicos();
+  document.getElementById('modalTrabajo').classList.add('open');
+}
+
+function abrirRegistrarTrabajoParaCliente(clienteId) {
+  solicitarPermisoNotificacion();
+  const fechaBase = state.selectedDate || getTodayStr();
+
+  const histBox = ensureHistorialModalBox();
+  if (histBox) {
+    histBox.innerHTML = '';
+    histBox.style.display = 'none';
+  }
+
+  document.getElementById('trabajoError').style.display = 'none';
+  document.getElementById('modalTrabajoTitulo').textContent = 'Registro de trabajo (1er registro)';
+  document.getElementById('trabajoEditId').value = '';
+  document.getElementById('trabajoCitaId').value = '';
+  document.getElementById('trabajoClienteId').value = String(clienteId);
+  document.getElementById('trabajoFecha').value = fechaBase;
+  document.getElementById('trabajoHallazgos').value = '';
+  document.getElementById('trabajoHallazgos').placeholder = 'Observaciones adicionales del 1er registro (opcional)';
+  document.getElementById('trabajoInsumos').value = '';
+  const recInp = document.getElementById('trabajoRecordatorioFutura');
+  if (recInp) recInp.value = '';
+
+  poblarSelectClientes('trabajoClienteSelect', clienteId);
+  setTrabajoTipoValor('GDR (selección de hembras)');
+  limpiarCamposDinamicos();
+  document.getElementById('modalTrabajo').classList.add('open');
+}
+
+function abrirEditarTrabajo(trabajoId) {
+  solicitarPermisoNotificacion();
+  const t = state.trabajos.find((item) => String(item.id) === String(trabajoId));
+  if (!t) return;
+
+  const citaAsociada = t.cita_id
+    ? state.citas.find((c) => String(c.id) === String(t.cita_id))
+    : null;
+
+  const clienteResuelto =
+    (t.cliente_id && state.clientes.some((cl) => String(cl.id) === String(t.cliente_id))
+      ? String(t.cliente_id)
+      : '') ||
+    (citaAsociada ? resolverClienteIdParaCita(citaAsociada) : '') ||
+    (() => {
+      const clPorNombre = state.clientes.find(
+        (cl) => (cl.nombre_productor_estancia || '').trim() === (t.cliente_estancia || '').trim()
+      );
+      return clPorNombre ? String(clPorNombre.id) : String(t.cliente_id || '');
+    })();
+
+  const fechaResuelta =
+    normalizeDateStr(t.fecha) ||
+    (citaAsociada ? normalizeDateStr(citaAsociada.fecha) : '') ||
+    getTodayStr();
+
+  const servicioResuelto =
+    t.tipo_trabajo ||
+    (citaAsociada ? citaAsociada.tipo_trabajo : '') ||
+    'GDR (selección de hembras)';
+
+  const registrosExistentes = parsearRegistrosHistorial(t.hallazgos_detalles);
+  const proximoTitulo = formatRegistroTitulo(registrosExistentes.length + 1);
+
+  const histBox = ensureHistorialModalBox();
+  if (histBox) {
+    if (registrosExistentes.length > 0) {
+      histBox.innerHTML = `
+        <div class="item-meta" style="font-weight:700; color:#334155; margin-bottom:4px;">Registros guardados:</div>
+        ${renderListadoRegistrosHtml(t.hallazgos_detalles)}
+      `;
+      histBox.style.display = 'block';
+    } else {
+      histBox.innerHTML = '';
+      histBox.style.display = 'none';
+    }
+  }
+
+  document.getElementById('trabajoError').style.display = 'none';
+  document.getElementById('modalTrabajoTitulo').textContent = `Editar trabajo — Agregar ${proximoTitulo}`;
+  document.getElementById('trabajoEditId').value = String(t.id);
+  document.getElementById('trabajoCitaId').value = String(t.cita_id || (citaAsociada ? citaAsociada.id : ''));
+  document.getElementById('trabajoClienteId').value = clienteResuelto;
+  document.getElementById('trabajoFecha').value = fechaResuelta;
+  document.getElementById('trabajoHallazgos').value = '';
+  document.getElementById('trabajoHallazgos').placeholder = `Detalle para ${proximoTitulo} (opcional)`;
+  document.getElementById('trabajoInsumos').value = t.insumos || '';
+  const recInp = document.getElementById('trabajoRecordatorioFutura');
+  if (recInp) recInp.value = t.recordatorio_seguimiento || '';
+
+  poblarSelectClientes('trabajoClienteSelect', clienteResuelto);
+  setTrabajoTipoValor(servicioResuelto);
+  limpiarCamposDinamicos();
+  document.getElementById('modalTrabajo').classList.add('open');
+}
+
+function handleTrabajoSubmit(e) {
+  e.preventDefault();
+  const errBox = document.getElementById('trabajoError');
+  errBox.style.display = 'none';
+
+  const editId = document.getElementById('trabajoEditId').value;
+  const citaId = document.getElementById('trabajoCitaId').value;
+  const fecha = normalizeDateStr(document.getElementById('trabajoFecha').value);
+  const clienteId = document.getElementById('trabajoClienteSelect').value;
+  const tipo = getTrabajoTipoValor();
+
+  if (!fecha || !clienteId || !tipo) {
+    errBox.textContent = 'Completá fecha, cliente y tipo de trabajo (o escribí el tipo manual).';
+    errBox.style.display = 'block';
+    return;
+  }
+
+  const cl = state.clientes.find((item) => String(item.id) === String(clienteId));
+  const citaIdx = citaId ? state.citas.findIndex((c) => String(c.id) === String(citaId)) : -1;
+  const citaObj = citaIdx !== -1 ? state.citas[citaIdx] : null;
+
+  const camposExtras = Array.from(document.querySelectorAll('.dyn-input'))
+    .map((inp) => {
+      const val = limpiarTextoLinea(inp.value);
+      return val ? `${limpiarTextoLinea(inp.dataset.label)}: ${val}` : '';
+    })
+    .filter(Boolean);
+
+  const generalLimpio = limpiarTextoLinea(document.getElementById('trabajoHallazgos').value);
+  const camposNuevoRegistro = generalLimpio
+    ? [...camposExtras, `Observaciones: ${generalLimpio}`]
+    : camposExtras;
+
+  const recEl = document.getElementById('trabajoRecordatorioFutura');
+  const recordatorioSeguimiento = recEl ? recEl.value : '';
+  const insumos = document.getElementById('trabajoInsumos').value.trim();
+
+  if (editId) {
+    const idx = state.trabajos.findIndex((item) => String(item.id) === String(editId));
+    if (idx !== -1) {
+      const previo = state.trabajos[idx];
+      const registrosPrevios = parsearRegistrosHistorial(previo.hallazgos_detalles);
+
+      if (camposNuevoRegistro.length > 0) {
+        registrosPrevios.push({
+          numero: registrosPrevios.length + 1,
+          titulo: formatRegistroTitulo(registrosPrevios.length + 1),
+          campos: camposNuevoRegistro
+        });
+      }
+
+      const hallazgosActualizados = serializarRegistrosHistorial(registrosPrevios);
+
+      state.trabajos[idx] = Object.assign({}, previo, {
+        cita_id: citaId || previo.cita_id || '',
+        fecha,
+        cliente_id: clienteId,
+        cliente_estancia: cl
+          ? cl.nombre_productor_estancia
+          : (citaObj ? citaObj.cliente_estancia : previo.cliente_estancia),
+        dueno: cl ? cl.dueno || '' : (citaObj ? citaObj.dueno || '' : previo.dueno || ''),
+        tipo_trabajo: tipo,
+        hallazgos_detalles: hallazgosActualizados,
+        insumos,
+        recordatorio_seguimiento: recordatorioSeguimiento,
+        estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
+      });
+    }
+  } else {
+    const registrosIniciales = [
+      {
+        numero: 1,
+        titulo: formatRegistroTitulo(1),
+        campos: camposNuevoRegistro.length > 0 ? camposNuevoRegistro : ['Sin observaciones']
+      }
+    ];
+
+    state.trabajos.push({
+      id: `trab_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      cita_id: citaId || '',
+      fecha,
+      cliente_id: clienteId,
+      cliente_estancia: cl ? cl.nombre_productor_estancia : (citaObj ? citaObj.cliente_estancia : ''),
+      dueno: cl ? cl.dueno || '' : (citaObj ? citaObj.dueno || '' : ''),
+      tipo_trabajo: tipo,
+      hallazgos_detalles: serializarRegistrosHistorial(registrosIniciales),
+      insumos,
+      recordatorio_seguimiento: recordatorioSeguimiento,
+      estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
+    });
+  }
+
+  if (citaIdx !== -1) {
+    state.citas[citaIdx] = Object.assign({}, state.citas[citaIdx], {
+      tipo_trabajo: tipo,
+      estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
+    });
+    if (state.citas[citaIdx].fecha) {
+      state.selectedDate = state.citas[citaIdx].fecha;
+    }
+  }
+
+  state.selectedClientId = clienteId;
+  document.getElementById('modalTrabajo').classList.remove('open');
+  limpiarCamposDinamicos();
+  document.getElementById('trabajoEditId').value = '';
+  document.getElementById('trabajoCitaId').value = '';
+  document.getElementById('trabajoHallazgos').value = '';
+  document.getElementById('trabajoInsumos').value = '';
+  if (recEl) recEl.value = '';
+  document.getElementById('trabajoTipoManual').value = '';
+  saveState(true);
+  if (state.isOnline) sincronizarConGoogle();
+}
+
+function writeXlsx(filename, sheetsData) {
+  if (typeof XLSX === 'undefined') {
+    alert('No se pudo cargar la librería de exportación.');
+    return;
+  }
+  const wb = XLSX.utils.book_new();
+  Object.entries(sheetsData).forEach(([sheetName, rows]) => {
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
+  });
+  XLSX.writeFile(wb, filename);
+}
+
+function exportarCitasXlsx() {
+  const rows = [
+    ['Fecha', 'Hora Inicio', 'Hora Fin', 'Estancia', 'Dueño/a', 'Servicio', 'Alertas (hs)', 'Alerta Personalizada', 'Notas'],
+    ...state.citas.map((c) => [
+      c.fecha,
+      c.hora_inicio,
+      c.hora_fin,
+      c.cliente_estancia,
+      c.dueno || '',
+      c.tipo_trabajo,
+      Array.isArray(c.alertas_horas) ? c.alertas_horas.join(', ') : '',
+      c.alerta_personalizada || '',
+      c.notas || ''
+    ])
+  ];
+  writeXlsx('Dogsultorias_EGW_Citas.xlsx', { Citas: rows });
+}
+
+function exportarClientesXlsx() {
+  const rows = [
+    ['Estancia / Productor', 'Dueño/a', 'Teléfono', 'Ubicación', 'Objetivo Productivo', 'Observaciones'],
+    ...state.clientes.map((cl) => [
+      cl.nombre_productor_estancia,
+      cl.dueno || '',
+      cl.telefono_contacto || '',
+      cl.ubicacion_campo || '',
+      cl.objetivo_productivo || '',
+      cl.observaciones || ''
+    ])
+  ];
+  writeXlsx('Dogsultorias_EGW_Clientes.xlsx', { Clientes: rows });
+}
+
+function exportarTrabajosXlsx() {
+  const rows = [
+    ['Fecha', 'Estancia', 'Dueño/a', 'Tipo de Trabajo', 'Hallazgos / Detalles', 'Insumos', 'Recordatorio Futuro'],
+    ...state.trabajos.map((t) => [
+      t.fecha,
+      t.cliente_estancia,
+      t.dueno || '',
+      t.tipo_trabajo,
+      t.hallazgos_detalles || '',
+      t.insumos || '',
+      t.recordatorio_seguimiento || ''
+    ])
+  ];
+  writeXlsx('Dogsultorias_EGW_Trabajos.xlsx', { Trabajos: rows });
+}
+
+function exportarClienteIndividualXlsx(clienteId) {
+  const cl = state.clientes.find((item) => String(item.id) === String(clienteId));
+  if (!cl) return;
+
+  const trabajosCl = state.trabajos.filter(
+    (t) => String(t.cliente_id) === String(cl.id) || t.cliente_estancia === cl.nombre_productor_estancia
+  );
+
+  const fichaRows = [
+    ['Campo', 'Valor'],
+    ['Estancia / Productor', cl.nombre_productor_estancia],
+    ['Dueño/a', cl.dueno || ''],
+    ['Teléfono', cl.telefono_contacto || ''],
+    ['Ubicación / Campo', cl.ubicacion_campo || ''],
+    ['Objetivo productivo', cl.objetivo_productivo || ''],
+    ['Observaciones', cl.observaciones || '']
+  ];
+
+  const trabajosRows = [
+    ['Fecha', 'Tipo de Trabajo', 'Hallazgos / Detalles', 'Insumos', 'Recordatorio Futuro'],
+    ...trabajosCl.map((t) => [
+      t.fecha,
+      t.tipo_trabajo,
+      t.hallazgos_detalles || '',
+      t.insumos || '',
+      t.recordatorio_seguimiento || ''
+    ])
+  ];
+
+  const safeName = (cl.nombre_productor_estancia || 'Cliente').replace(/[^a-zA-Z0-9_-]/g, '_');
+  writeXlsx(`Cliente_${safeName}.xlsx`, {
+    Ficha: fichaRows,
+    Trabajos: trabajosRows
+  });
+}
+
+function exportarTrabajoIndividualXlsx(trabajoId) {
+  const t = state.trabajos.find((item) => String(item.id) === String(trabajoId));
+  if (!t) return;
+
+  const rows = [
+    ['Fecha', 'Estancia', 'Dueño/a', 'Tipo de Trabajo', 'Hallazgos / Detalles', 'Insumos', 'Recordatorio Futuro'],
+    [
+      t.fecha,
+      t.cliente_estancia,
+      t.dueno || '',
+      t.tipo_trabajo,
+      t.hallazgos_detalles || '',
+      t.insumos || '',
+      t.recordatorio_seguimiento || ''
+    ]
+  ];
+
+  const safeClient = (t.cliente_estancia || 'Registro').replace(/[^a-zA-Z0-9_-]/g, '_');
+  writeXlsx(`Trabajo_${t.fecha}_${safeClient}.xlsx`, { Trabajo: rows });
+}
+
+function renderAll() {
+  renderInicio();
+  renderClientes();
+  updateConnectionBadge();
+}
+
+function initNavigation() {
+  const buttons = document.querySelectorAll('.nav-item');
+  const views = document.querySelectorAll('.view-panel');
+  const fab = document.getElementById('fabNuevaCita');
+
+  buttons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-target');
+      buttons.forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      views.forEach((v) => v.classList.toggle('active', v.id === target));
+      if (fab) fab.style.display = target === 'view-inicio' ? 'flex' : 'none';
+    });
+  });
+}
+
+function bindSafe(id, eventName, handler) {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener(eventName, handler);
+}
+
+function iniciarApp() {
+  try {
+    loadState();
+    initNavigation();
+    renderCamposDinamicos();
+    renderAll();
+    revisarAlertasYRecordatorios();
+  } catch (err) {
+    console.error('Error al renderizar vista inicial:', err);
+    const cont = document.getElementById('listaCitasDia');
+    if (cont) {
+      cont.innerHTML = '<p class="item-meta">No hay citas para esta fecha.</p>';
+    }
+  }
+
+  document.querySelectorAll('.phone-only').forEach((inp) => {
+    inp.addEventListener('input', () => {
+      inp.value = inp.value.replace(/\D+/g, '');
+    });
+  });
+
+  bindSafe('citaServicio', 'change', syncCitaServicioManual);
+  bindSafe('trabajoTipo', 'change', () => {
+    syncTrabajoTipoManual();
+    renderCamposDinamicos();
+  });
+  bindSafe('trabajoTipoManual', 'input', renderCamposDinamicos);
+
+  bindSafe('btnPrevMonth', 'click', () => {
+    state.calendarMonth -= 1;
+    if (state.calendarMonth < 0) {
+      state.calendarMonth = 11;
+      state.calendarYear -= 1;
+    }
+    buildExpandedCalendar();
+  });
+
+  bindSafe('btnNextMonth', 'click', () => {
+    state.calendarMonth += 1;
+    if (state.calendarMonth > 11) {
+      state.calendarMonth = 0;
+      state.calendarYear += 1;
+    }
+    buildExpandedCalendar();
+  });
+
+  bindSafe('btnToggleCalendar', 'click', () => {
+    const box = document.getElementById('calendarExpandBox');
+    if (box) box.classList.toggle('open');
+  });
+
+  bindSafe('btnIrHoy', 'click', () => {
+    const hoy = getTodayStr();
+    state.selectedDate = hoy;
+    const dt = new Date(`${hoy}T12:00:00`);
+    state.calendarYear = dt.getFullYear();
+    state.calendarMonth = dt.getMonth();
+    renderInicio();
+  });
+
+  bindSafe('fabNuevaCita', 'click', abrirNuevaCita);
+  bindSafe('cerrarModalCita', 'click', () => {
+    const m = document.getElementById('modalCita');
+    if (m) m.classList.remove('open');
+  });
+
+  bindSafe('btnInlineNuevoCliente', 'click', () => {
+    const box = document.getElementById('inlineNuevoClienteBox');
+    if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
+  });
+
+  bindSafe('btnGuardarInlineCliente', 'click', handleGuardarInlineCliente);
+  bindSafe('formCita', 'submit', handleCitaSubmit);
+
+  bindSafe('btnAbrirNuevoCliente', 'click', abrirNuevoClienteModal);
+  bindSafe('cerrarModalCliente', 'click', () => {
+    const m = document.getElementById('modalCliente');
+    if (m) m.classList.remove('open');
+  });
+  bindSafe('formCliente', 'submit', handleClienteSubmit);
+
+  bindSafe('cerrarModalTrabajo', 'click', () => {
+    const m = document.getElementById('modalTrabajo');
+    if (m) m.classList.remove('open');
+  });
+  bindSafe('formTrabajo', 'submit', handleTrabajoSubmit);
+
+  bindSafe('buscarClienteInput', 'input', renderClientes);
+  bindSafe('btnSyncNow', 'click', sincronizarConGoogle);
+
+  bindSafe('syncStatusBtn', 'click', () => {
+    state.isOnline = !state.isOnline;
+    updateConnectionBadge();
+    if (state.isOnline) sincronizarConGoogle();
+  });
+
+  window.addEventListener('online', () => {
+    state.isOnline = true;
+    updateConnectionBadge();
+    sincronizarConGoogle();
+  });
+
+  window.addEventListener('offline', () => {
+    state.isOnline = false;
+    updateConnectionBadge();
+  });
+
+  document.addEventListener('click', () => {
+    closeAllMenus();
+  });
+
+  setInterval(() => {
+    revisarAlertasYRecordatorios();
+    renderLastSyncBadge();
+  }, 60000);
+
+  if (state.isOnline) sincronizarConGoogle();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', iniciarApp);
+} else {
+  iniciarApp();
+}
