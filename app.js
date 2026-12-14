@@ -1,6 +1,6 @@
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
-  STORAGE_KEY: 'dogsultorias_egw_v15_state'
+  STORAGE_KEY: 'dogsultorias_egw_v16_state'
 };
 
 const SERVICIOS_CONOCIDOS = [
@@ -1468,7 +1468,8 @@ function handleTrabajoSubmit(e) {
   }
 
   const cl = state.clientes.find((item) => String(item.id) === String(clienteId));
-  const citaObj = citaId ? state.citas.find((c) => String(c.id) === String(citaId)) : null;
+  const citaIdx = citaId ? state.citas.findIndex((c) => String(c.id) === String(citaId)) : -1;
+  const citaObj = citaIdx !== -1 ? state.citas[citaIdx] : null;
 
   const extras = Array.from(document.querySelectorAll('.dyn-input'))
     .map((inp) => (inp.value.trim() ? `${inp.dataset.label}: ${inp.value.trim()}` : ''))
@@ -1476,9 +1477,7 @@ function handleTrabajoSubmit(e) {
     .join(' | ');
 
   const general = document.getElementById('trabajoHallazgos').value.trim();
-  const hallazgos = editId
-    ? general
-    : [extras, general].filter(Boolean).join(' — ');
+  const hallazgos = [extras, general].filter(Boolean).join(' — ');
   const recordatorioSeguimiento = document.getElementById('trabajoRecordatorioFutura').value;
   const insumos = document.getElementById('trabajoInsumos').value.trim();
 
@@ -1512,6 +1511,13 @@ function handleTrabajoSubmit(e) {
       hallazgos_detalles: hallazgos,
       insumos,
       recordatorio_seguimiento: recordatorioSeguimiento,
+      estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
+    });
+  }
+
+  if (citaIdx !== -1 && state.citas[citaIdx].tipo_trabajo !== tipo) {
+    state.citas[citaIdx] = Object.assign({}, state.citas[citaIdx], {
+      tipo_trabajo: tipo,
       estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
     });
   }
