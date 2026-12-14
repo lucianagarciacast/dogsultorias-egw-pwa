@@ -4737,5 +4737,4 @@ if (document.readyState === 'loading') {
 } else {
   iniciarApp();
 }
-  iniciarApp();
-}
+
