@@ -1,7 +1,8 @@
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
-  STORAGE_KEY: 'dogsultorias_egw_v19_state',
+  STORAGE_KEY: 'dogsultorias_egw_v20_state',
   PREVIOUS_STORAGE_KEYS: [
+    'dogsultorias_egw_v19_state',
     'dogsultorias_egw_v18_state',
     'dogsultorias_egw_v17_state',
     'dogsultorias_egw_v16_state',
@@ -79,6 +80,16 @@ function normalizeDateStr(val) {
     return `${y}-${m}-${d}`;
   }
   return '';
+}
+
+function getSeguimientoDateStr(recordatorioSeguimiento) {
+  if (!recordatorioSeguimiento) return '';
+  return normalizeDateStr(String(recordatorioSeguimiento).slice(0, 10));
+}
+
+function formatSeguimientoFechaHora(recordatorioSeguimiento) {
+  if (!recordatorioSeguimiento) return '';
+  return String(recordatorioSeguimiento).replace('T', ' ').trim();
 }
 
 function normalizeTimeStr(val) {
@@ -592,7 +603,7 @@ function revisarAlertasYRecordatorios() {
       if (!Number.isNaN(segDt.getTime()) && ahora >= segDt) {
         dispararNotificacion(
           `seg_${t.id}_${t.recordatorio_seguimiento}`,
-          `Seguimiento — ${t.cliente_estancia} (${t.tipo_trabajo})`
+          `Seguimiento de ${t.tipo_trabajo} con ${t.cliente_estancia}`
         );
       }
     }
@@ -608,6 +619,9 @@ function citaYaInicio(cita) {
 function getDayDotFlags(isoDate) {
   const citasDelDia = state.citas.filter((c) => c.fecha === isoDate);
   const trabajosDelDia = state.trabajos.filter((t) => t.fecha === isoDate);
+  const seguimientosDelDia = state.trabajos.filter(
+    (t) => t.recordatorio_seguimiento && getSeguimientoDateStr(t.recordatorio_seguimiento) === isoDate
+  );
 
   const faltaCargarTrabajo = citasDelDia.some(
     (c) => citaYaInicio(c) && !state.trabajos.some((t) => String(t.cita_id) === String(c.id))
@@ -617,7 +631,8 @@ function getDayDotFlags(isoDate) {
 
   return {
     rojo: tieneCitaOTrabajoRegistrado,
-    amarillo: faltaCargarTrabajo
+    amarillo: faltaCargarTrabajo,
+    seguimiento: seguimientosDelDia.length > 0
   };
 }
 
@@ -627,7 +642,7 @@ function buildDayCarousel() {
 
   const base = new Date(`${getTodayStr()}T12:00:00`);
   const dias = [];
-  for (let offset = -3; offset <= 14; offset++) {
+  for (let offset = -3; offset <= 30; offset++) {
     const d = new Date(base);
     d.setDate(base.getDate() + offset);
     const iso = d.toISOString().slice(0, 10);
@@ -645,6 +660,7 @@ function buildDayCarousel() {
         <span class="dots-row">
           ${item.rojo ? '<i class="dot-rojo"></i>' : ''}
           ${item.amarillo ? '<i class="dot-amarillo"></i>' : ''}
+          ${item.seguimiento ? '<i class="dot-seguimiento"></i>' : ''}
         </span>
       </button>`
     )
@@ -691,6 +707,7 @@ function buildExpandedCalendar() {
       <span class="dots-row">
         ${flags.rojo ? '<i class="dot-rojo"></i>' : ''}
         ${flags.amarillo ? '<i class="dot-amarillo"></i>' : ''}
+        ${flags.seguimiento ? '<i class="dot-seguimiento"></i>' : ''}
       </span>
     </button>`;
   }
@@ -707,6 +724,50 @@ function buildExpandedCalendar() {
   });
 }
 
+function ensureSeguimientosDiaBox() {
+  const listaCitas = document.getElementById('listaCitasDia');
+  if (!listaCitas || !listaCitas.parentNode) return null;
+
+  let box = document.getElementById('seguimientosDiaBox');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'seguimientosDiaBox';
+    box.style.marginTop = '12px';
+    listaCitas.parentNode.insertBefore(box, listaCitas.nextSibling);
+  }
+  return box;
+}
+
+function renderSeguimientosDia() {
+  const box = ensureSeguimientosDiaBox();
+  if (!box) return;
+
+  const seguimientosDia = state.trabajos.filter(
+    (t) => t.recordatorio_seguimiento && getSeguimientoDateStr(t.recordatorio_seguimiento) === state.selectedDate
+  );
+
+  if (!seguimientosDia.length) {
+    box.innerHTML = '';
+    box.style.display = 'none';
+    return;
+  }
+
+  box.style.display = 'block';
+  box.innerHTML = `
+    <h4 class="section-title" style="font-size:0.92rem; margin-bottom:8px;">Seguimientos programados</h4>
+    ${seguimientosDia
+      .map(
+        (t) => `
+          <div class="list-item" style="border-left:3px solid #2563eb;">
+            <div class="item-title">Seguimiento de ${escapeHtml(t.tipo_trabajo)} con ${escapeHtml(t.cliente_estancia)}</div>
+            <div class="item-meta">Fecha/hora: ${escapeHtml(formatSeguimientoFechaHora(t.recordatorio_seguimiento))} · Trabajo del ${escapeHtml(t.fecha)}</div>
+          </div>
+        `
+      )
+      .join('')}
+  `;
+}
+
 function renderInicio() {
   buildDayCarousel();
   buildExpandedCalendar();
@@ -720,6 +781,7 @@ function renderInicio() {
   if (titulo) titulo.textContent = esHoy ? 'Citas de hoy' : `Citas del ${state.selectedDate}`;
 
   renderCitasDia();
+  renderSeguimientosDia();
 }
 
 function closeAllMenus() {
@@ -754,6 +816,10 @@ function renderCitasDia() {
       ? renderListadoRegistrosHtml(trabajoVinculado.hallazgos_detalles)
       : '';
 
+    const seguimientoHtml = trabajoVinculado?.recordatorio_seguimiento
+      ? `<div class="item-meta" style="margin-top:4px; color:#1d4ed8; font-weight:600;">Seguimiento de ${escapeHtml(trabajoVinculado.tipo_trabajo)} con ${escapeHtml(trabajoVinculado.cliente_estancia)} (${escapeHtml(formatSeguimientoFechaHora(trabajoVinculado.recordatorio_seguimiento))})</div>`
+      : '';
+
     const card = document.createElement('div');
     card.className = 'list-item';
 
@@ -767,6 +833,7 @@ function renderCitasDia() {
       ${alertasTxt ? `<div class="item-meta">${escapeHtml(alertasTxt)}</div>` : ''}
       ${c.alerta_personalizada ? `<div class="item-meta">Alerta personalizada: ${escapeHtml(String(c.alerta_personalizada).replace('T', ' '))}</div>` : ''}
       ${trabajoVinculado ? registrosHtml : ''}
+      ${seguimientoHtml}
     `;
 
     const menuWrap = document.createElement('div');
@@ -1363,6 +1430,27 @@ function renderPerfilCliente() {
     card.appendChild(pendBox);
   }
 
+  const seguimientosCliente = trabajosCliente.filter((t) => Boolean(t.recordatorio_seguimiento));
+  if (seguimientosCliente.length) {
+    const segBox = document.createElement('div');
+    segBox.style.marginTop = '8px';
+    segBox.style.marginBottom = '8px';
+    segBox.innerHTML = `
+      <h4 class="section-title" style="font-size:0.92rem; margin-bottom:6px;">Seguimientos programados</h4>
+      ${seguimientosCliente
+        .map(
+          (t) => `
+            <div class="list-item" style="border-left:3px solid #2563eb;">
+              <div class="item-title">Seguimiento de ${escapeHtml(t.tipo_trabajo)} con ${escapeHtml(t.cliente_estancia)}</div>
+              <div class="item-meta">Fecha/hora: ${escapeHtml(formatSeguimientoFechaHora(t.recordatorio_seguimiento))}</div>
+            </div>
+          `
+        )
+        .join('')}
+    `;
+    card.appendChild(segBox);
+  }
+
   const subTitle = document.createElement('h4');
   subTitle.className = 'section-title';
   subTitle.style.fontSize = '0.92rem';
@@ -1389,7 +1477,7 @@ function renderPerfilCliente() {
         <div class="item-title">${escapeHtml(t.tipo_trabajo)} — ${escapeHtml(t.fecha)}</div>
         ${renderListadoRegistrosHtml(t.hallazgos_detalles)}
         ${t.insumos ? `<div class="item-meta" style="margin-top:4px;">Insumos: ${escapeHtml(t.insumos)}</div>` : ''}
-        ${t.recordatorio_seguimiento ? `<div class="item-meta">Recordatorio futuro: ${escapeHtml(String(t.recordatorio_seguimiento).replace('T', ' '))}</div>` : ''}
+        ${t.recordatorio_seguimiento ? `<div class="item-meta" style="color:#1d4ed8; font-weight:600;">Seguimiento de ${escapeHtml(t.tipo_trabajo)} con ${escapeHtml(t.cliente_estancia)} (${escapeHtml(formatSeguimientoFechaHora(t.recordatorio_seguimiento))})</div>` : ''}
       `;
 
       const rightControls = document.createElement('div');
