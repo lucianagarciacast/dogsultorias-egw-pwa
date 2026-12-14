@@ -1,6 +1,6 @@
 const CONFIG = {
-  APPS_SCRIPT_URL: 'TU_URL_DE_GOOGLE_APPS_SCRIPT_AQUI',
-  STORAGE_KEY: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
+  APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
+  STORAGE_KEY: 'dogsultorias_egw_v20_state',
   PREVIOUS_STORAGE_KEYS: [
     'dogsultorias_egw_v19_state',
     'dogsultorias_egw_v18_state',
