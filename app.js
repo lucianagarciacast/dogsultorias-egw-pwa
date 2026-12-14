@@ -1,6 +1,12 @@
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
-  STORAGE_KEY: 'dogsultorias_egw_v18_state'
+  STORAGE_KEY: 'dogsultorias_egw_v19_state',
+  PREVIOUS_STORAGE_KEYS: [
+    'dogsultorias_egw_v18_state',
+    'dogsultorias_egw_v17_state',
+    'dogsultorias_egw_v16_state',
+    'dogsultorias_egw_v15_state'
+  ]
 };
 
 const SERVICIOS_CONOCIDOS = [
@@ -124,27 +130,107 @@ function formatTiempoTranscurrido(timestamp) {
   return diffDias === 1 ? 'hace 1 día' : `hace ${diffDias} días`;
 }
 
-function formatOrdinalEtiqueta(numeroOrden) {
+function formatRegistroTitulo(numeroOrden) {
   if (numeroOrden === 1) return '1er registro';
-  if (numeroOrden === 2) return '2do cambio';
-  if (numeroOrden === 3) return '3er cambio';
-  return `${numeroOrden}to cambio`;
+  if (numeroOrden === 2) return '2do registro';
+  if (numeroOrden === 3) return '3er registro';
+  return `${numeroOrden}to registro`;
 }
 
-function contarEntradasHistorial(textoPrevio) {
-  if (!textoPrevio || !String(textoPrevio).trim()) return 0;
-  const lineas = String(textoPrevio)
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  return Math.max(1, lineas.length);
-}
-
-function limpiarTextoSinSaltos(txt) {
+function limpiarTextoLinea(txt) {
   return String(txt || '')
     .replace(/\r?\n+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function parsearRegistrosHistorial(textoPrevio) {
+  const raw = String(textoPrevio || '').trim();
+  if (!raw) return [];
+
+  const marcadorRegex = /(?:^|\n)(?:(\d+)(?:er|do|ter|to)\s+(?:registro|cambio))\s*:\s*/gi;
+  const matches = [];
+  let m;
+  while ((m = marcadorRegex.exec(raw)) !== null) {
+    matches.push({
+      index: m.index,
+      fullMatch: m[0],
+      num: Number(m[1]) || matches.length + 1
+    });
+  }
+
+  if (matches.length > 0) {
+    return matches
+      .map((item, idx) => {
+        const start = item.index + item.fullMatch.length;
+        const end = idx + 1 < matches.length ? matches[idx + 1].index : raw.length;
+        const cuerpo = raw.slice(start, end).trim();
+        const campos = cuerpo
+          .split(/\s*\|\s*|\s*·\s*/)
+          .map((c) => c.trim())
+          .filter(Boolean);
+        return {
+          numero: idx + 1,
+          titulo: formatRegistroTitulo(idx + 1),
+          campos
+        };
+      })
+      .filter((r) => r.campos.length > 0);
+  }
+
+  const bloquesLegados = raw.split(/\s+—\s+/);
+  return bloquesLegados
+    .map((bloque, idx) => {
+      const campos = bloque
+        .split(/\s*\|\s*|\s*·\s*|\r?\n/)
+        .map((c) => c.trim())
+        .filter(Boolean);
+      return {
+        numero: idx + 1,
+        titulo: formatRegistroTitulo(idx + 1),
+        campos
+      };
+    })
+    .filter((r) => r.campos.length > 0);
+}
+
+function serializarRegistrosHistorial(registros) {
+  return registros
+    .map((reg, idx) => {
+      const titulo = formatRegistroTitulo(idx + 1);
+      const lineasCampos = (reg.campos || []).map((c) => `  - ${limpiarTextoLinea(c)}`);
+      return `${titulo}:\n${lineasCampos.join('\n')}`;
+    })
+    .join('\n\n');
+}
+
+function renderListadoRegistrosHtml(textoPrevio) {
+  const registros = parsearRegistrosHistorial(textoPrevio);
+  if (!registros.length) {
+    return '<div class="item-meta">Sin registros cargados</div>';
+  }
+
+  return registros
+    .map((reg) => {
+      const itemsHtml = reg.campos
+        .map((campo) => `<div class="item-meta" style="padding-left:10px;">• ${escapeHtml(campo)}</div>`)
+        .join('');
+      return `
+        <div style="margin-top:6px; padding-left:6px; border-left:2px solid #cbd5e1;">
+          <div class="item-meta" style="font-weight:700; color:#0f172a;">${escapeHtml(reg.titulo)}</div>
+          ${itemsHtml}
+        </div>
+      `;
+    })
+    .join('');
 }
 
 let state = {
@@ -188,18 +274,37 @@ function normalizeRemoteCita(c) {
 }
 
 function normalizeRemoteTrabajo(t) {
+  const registros = parsearRegistrosHistorial(t.hallazgos_detalles);
+  const hallazgosNormalizados = registros.length > 0
+    ? serializarRegistrosHistorial(registros)
+    : String(t.hallazgos_detalles || '');
+
   return Object.assign({}, t, {
     id: String(t.id || ''),
     cita_id: String(t.cita_id || ''),
     cliente_id: String(t.cliente_id || ''),
     fecha: normalizeDateStr(t.fecha),
+    hallazgos_detalles: hallazgosNormalizados,
     estado_sincronizacion: 'sincronizado'
   });
 }
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
+    let raw = localStorage.getItem(CONFIG.STORAGE_KEY);
+    let migradoDesdeAnterior = false;
+
+    if (!raw && Array.isArray(CONFIG.PREVIOUS_STORAGE_KEYS)) {
+      for (const prevKey of CONFIG.PREVIOUS_STORAGE_KEYS) {
+        const candidate = localStorage.getItem(prevKey);
+        if (candidate) {
+          raw = candidate;
+          migradoDesdeAnterior = true;
+          break;
+        }
+      }
+    }
+
     if (raw) {
       const parsed = JSON.parse(raw);
       state.lastSyncTimestamp = typeof parsed.lastSyncTimestamp === 'number' ? parsed.lastSyncTimestamp : null;
@@ -210,6 +315,10 @@ function loadState() {
       state.trabajos = (Array.isArray(parsed.trabajos) ? parsed.trabajos : []).map(normalizeRemoteTrabajo);
       state.deleted = parsed.deleted || { citas: [], clientes: [], trabajos: [] };
       state.sentAlerts = parsed.sentAlerts || {};
+
+      if (migradoDesdeAnterior) {
+        saveState(false);
+      }
     }
   } catch (err) {
     console.error('Error cargando estado local:', err);
@@ -641,6 +750,10 @@ function renderCitasDia() {
       ? `Alertas: ${c.alertas_horas.join('h, ')}h`
       : '';
 
+    const registrosHtml = trabajoVinculado
+      ? renderListadoRegistrosHtml(trabajoVinculado.hallazgos_detalles)
+      : '';
+
     const card = document.createElement('div');
     card.className = 'list-item';
 
@@ -649,10 +762,11 @@ function renderCitasDia() {
 
     const infoDiv = document.createElement('div');
     infoDiv.innerHTML = `
-      <div class="item-title">${c.cliente_estancia} — ${servicioMostrado}</div>
-      <div class="item-meta">${c.hora_inicio} a ${c.hora_fin} ${c.dueno ? `· Dueño/a: ${c.dueno}` : ''} ${c.notas ? `· ${c.notas}` : ''}</div>
-      ${alertasTxt ? `<div class="item-meta">${alertasTxt}</div>` : ''}
-      ${c.alerta_personalizada ? `<div class="item-meta">Alerta personalizada: ${String(c.alerta_personalizada).replace('T', ' ')}</div>` : ''}
+      <div class="item-title">${escapeHtml(c.cliente_estancia)} — ${escapeHtml(servicioMostrado)}</div>
+      <div class="item-meta">${escapeHtml(c.hora_inicio)} a ${escapeHtml(c.hora_fin)} ${c.dueno ? `· Dueño/a: ${escapeHtml(c.dueno)}` : ''} ${c.notas ? `· ${escapeHtml(c.notas)}` : ''}</div>
+      ${alertasTxt ? `<div class="item-meta">${escapeHtml(alertasTxt)}</div>` : ''}
+      ${c.alerta_personalizada ? `<div class="item-meta">Alerta personalizada: ${escapeHtml(String(c.alerta_personalizada).replace('T', ' '))}</div>` : ''}
+      ${trabajoVinculado ? registrosHtml : ''}
     `;
 
     const menuWrap = document.createElement('div');
@@ -766,8 +880,8 @@ function poblarSelectClientes(selectId, selectedId = '') {
     state.clientes
       .map(
         (cl) =>
-          `<option value="${cl.id}" ${String(cl.id) === String(selectedId) ? 'selected' : ''}>${cl.nombre_productor_estancia}${
-            cl.dueno ? ` (${cl.dueno})` : ''
+          `<option value="${cl.id}" ${String(cl.id) === String(selectedId) ? 'selected' : ''}>${escapeHtml(cl.nombre_productor_estancia)}${
+            cl.dueno ? ` (${escapeHtml(cl.dueno)})` : ''
           }</option>`
       )
       .join('');
@@ -1061,8 +1175,8 @@ function renderClientes() {
 
       const infoDiv = document.createElement('div');
       infoDiv.innerHTML = `
-        <div class="item-title">${cl.nombre_productor_estancia}</div>
-        <div class="item-meta">Dueño/a: ${cl.dueno || 'No especificado'} · ${cl.ubicacion_campo || 'Sin ubicación'}</div>
+        <div class="item-title">${escapeHtml(cl.nombre_productor_estancia)}</div>
+        <div class="item-meta">Dueño/a: ${escapeHtml(cl.dueno || 'No especificado')} · ${escapeHtml(cl.ubicacion_campo || 'Sin ubicación')}</div>
       `;
 
       const rightBox = document.createElement('div');
@@ -1188,8 +1302,8 @@ function renderPerfilCliente() {
   header.className = 'section-header';
   header.innerHTML = `
     <div>
-      <h3 class="section-title">${cl.nombre_productor_estancia}</h3>
-      <div class="item-meta">Dueño/a: ${cl.dueno || 'No especificado'} · Tel: ${cl.telefono_contacto || 'N/D'} · Campo: ${cl.ubicacion_campo || 'N/D'}</div>
+      <h3 class="section-title">${escapeHtml(cl.nombre_productor_estancia)}</h3>
+      <div class="item-meta">Dueño/a: ${escapeHtml(cl.dueno || 'No especificado')} · Tel: ${escapeHtml(cl.telefono_contacto || 'N/D')} · Campo: ${escapeHtml(cl.ubicacion_campo || 'N/D')}</div>
     </div>
   `;
 
@@ -1272,10 +1386,10 @@ function renderPerfilCliente() {
 
       const info = document.createElement('div');
       info.innerHTML = `
-        <div class="item-title">${t.tipo_trabajo} — ${t.fecha}</div>
-        <div class="item-meta" style="white-space: pre-line;">${t.hallazgos_detalles || 'Sin observaciones'}</div>
-        ${t.insumos ? `<div class="item-meta">Insumos: ${t.insumos}</div>` : ''}
-        ${t.recordatorio_seguimiento ? `<div class="item-meta">Recordatorio futuro: ${String(t.recordatorio_seguimiento).replace('T', ' ')}</div>` : ''}
+        <div class="item-title">${escapeHtml(t.tipo_trabajo)} — ${escapeHtml(t.fecha)}</div>
+        ${renderListadoRegistrosHtml(t.hallazgos_detalles)}
+        ${t.insumos ? `<div class="item-meta" style="margin-top:4px;">Insumos: ${escapeHtml(t.insumos)}</div>` : ''}
+        ${t.recordatorio_seguimiento ? `<div class="item-meta">Recordatorio futuro: ${escapeHtml(String(t.recordatorio_seguimiento).replace('T', ' '))}</div>` : ''}
       `;
 
       const rightControls = document.createElement('div');
@@ -1347,19 +1461,38 @@ function renderPerfilCliente() {
   }
 }
 
+function ensureHistorialModalBox() {
+  const hallazgosInp = document.getElementById('trabajoHallazgos');
+  if (!hallazgosInp) return null;
+
+  let box = document.getElementById('trabajoHistorialPreviewBox');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'trabajoHistorialPreviewBox';
+    box.style.marginBottom = '8px';
+    box.style.padding = '8px 10px';
+    box.style.borderRadius = '8px';
+    box.style.background = '#f8fafc';
+    box.style.border = '1px solid #e2e8f0';
+    box.style.display = 'none';
+    hallazgosInp.parentNode.insertBefore(box, hallazgosInp);
+  }
+  return box;
+}
+
 function renderCamposDinamicos() {
   const tipo = getTrabajoTipoValor() || 'Trabajo';
   const box = document.getElementById('camposDinamicosTrabajo');
   if (!box) return;
   const campos = CAMPOS_POR_SERVICIO[tipo] || ['Detalle del trabajo realizado', 'Cantidad / Animales involucrados', 'Observaciones / Resultados'];
   box.innerHTML = `
-    <div class="dynamic-title">Detalle específico: ${tipo}</div>
+    <div class="dynamic-title">Detalle específico: ${escapeHtml(tipo)}</div>
     <div class="form-row">
       ${campos
         .map(
           (lbl, idx) => `<div class="field" style="margin-bottom:4px;">
-            <label for="dyn_${idx}">${lbl}</label>
-            <input id="dyn_${idx}" class="input dyn-input" data-label="${lbl}" type="text" value="" />
+            <label for="dyn_${idx}">${escapeHtml(lbl)}</label>
+            <input id="dyn_${idx}" class="input dyn-input" data-label="${escapeHtml(lbl)}" type="text" value="" />
           </div>`
         )
         .join('')}
@@ -1392,13 +1525,20 @@ function abrirRegistrarTrabajoDesdeCita(citaId) {
   const fechaCita = normalizeDateStr(cita.fecha) || state.selectedDate || getTodayStr();
   const servicioCita = cita.tipo_trabajo || 'GDR (selección de hembras)';
 
+  const histBox = ensureHistorialModalBox();
+  if (histBox) {
+    histBox.innerHTML = '';
+    histBox.style.display = 'none';
+  }
+
   document.getElementById('trabajoError').style.display = 'none';
-  document.getElementById('modalTrabajoTitulo').textContent = 'Registro de trabajo';
+  document.getElementById('modalTrabajoTitulo').textContent = 'Registro de trabajo (1er registro)';
   document.getElementById('trabajoEditId').value = '';
   document.getElementById('trabajoCitaId').value = String(cita.id);
   document.getElementById('trabajoClienteId').value = clienteResuelto;
   document.getElementById('trabajoFecha').value = fechaCita;
   document.getElementById('trabajoHallazgos').value = '';
+  document.getElementById('trabajoHallazgos').placeholder = 'Observaciones adicionales del 1er registro (opcional)';
   document.getElementById('trabajoInsumos').value = '';
   document.getElementById('trabajoRecordatorioFutura').value = '';
 
@@ -1412,13 +1552,20 @@ function abrirRegistrarTrabajoParaCliente(clienteId) {
   solicitarPermisoNotificacion();
   const fechaBase = state.selectedDate || getTodayStr();
 
+  const histBox = ensureHistorialModalBox();
+  if (histBox) {
+    histBox.innerHTML = '';
+    histBox.style.display = 'none';
+  }
+
   document.getElementById('trabajoError').style.display = 'none';
-  document.getElementById('modalTrabajoTitulo').textContent = 'Registro de trabajo';
+  document.getElementById('modalTrabajoTitulo').textContent = 'Registro de trabajo (1er registro)';
   document.getElementById('trabajoEditId').value = '';
   document.getElementById('trabajoCitaId').value = '';
   document.getElementById('trabajoClienteId').value = String(clienteId);
   document.getElementById('trabajoFecha').value = fechaBase;
   document.getElementById('trabajoHallazgos').value = '';
+  document.getElementById('trabajoHallazgos').placeholder = 'Observaciones adicionales del 1er registro (opcional)';
   document.getElementById('trabajoInsumos').value = '';
   document.getElementById('trabajoRecordatorioFutura').value = '';
 
@@ -1459,13 +1606,31 @@ function abrirEditarTrabajo(trabajoId) {
     (citaAsociada ? citaAsociada.tipo_trabajo : '') ||
     'GDR (selección de hembras)';
 
+  const registrosExistentes = parsearRegistrosHistorial(t.hallazgos_detalles);
+  const proximoTitulo = formatRegistroTitulo(registrosExistentes.length + 1);
+
+  const histBox = ensureHistorialModalBox();
+  if (histBox) {
+    if (registrosExistentes.length > 0) {
+      histBox.innerHTML = `
+        <div class="item-meta" style="font-weight:700; color:#334155; margin-bottom:4px;">Registros guardados:</div>
+        ${renderListadoRegistrosHtml(t.hallazgos_detalles)}
+      `;
+      histBox.style.display = 'block';
+    } else {
+      histBox.innerHTML = '';
+      histBox.style.display = 'none';
+    }
+  }
+
   document.getElementById('trabajoError').style.display = 'none';
-  document.getElementById('modalTrabajoTitulo').textContent = 'Editar trabajo';
+  document.getElementById('modalTrabajoTitulo').textContent = `Editar trabajo — Agregar ${proximoTitulo}`;
   document.getElementById('trabajoEditId').value = String(t.id);
   document.getElementById('trabajoCitaId').value = String(t.cita_id || (citaAsociada ? citaAsociada.id : ''));
   document.getElementById('trabajoClienteId').value = clienteResuelto;
   document.getElementById('trabajoFecha').value = fechaResuelta;
-  document.getElementById('trabajoHallazgos').value = t.hallazgos_detalles || '';
+  document.getElementById('trabajoHallazgos').value = '';
+  document.getElementById('trabajoHallazgos').placeholder = `Detalle para ${proximoTitulo} (opcional)`;
   document.getElementById('trabajoInsumos').value = t.insumos || '';
   document.getElementById('trabajoRecordatorioFutura').value = t.recordatorio_seguimiento || '';
 
@@ -1496,15 +1661,17 @@ function handleTrabajoSubmit(e) {
   const citaIdx = citaId ? state.citas.findIndex((c) => String(c.id) === String(citaId)) : -1;
   const citaObj = citaIdx !== -1 ? state.citas[citaIdx] : null;
 
-  const extrasPartes = Array.from(document.querySelectorAll('.dyn-input'))
+  const camposExtras = Array.from(document.querySelectorAll('.dyn-input'))
     .map((inp) => {
-      const val = limpiarTextoSinSaltos(inp.value);
-      return val ? `${limpiarTextoSinSaltos(inp.dataset.label)}: ${val}` : '';
+      const val = limpiarTextoLinea(inp.value);
+      return val ? `${limpiarTextoLinea(inp.dataset.label)}: ${val}` : '';
     })
     .filter(Boolean);
 
-  const generalLimpio = limpiarTextoSinSaltos(document.getElementById('trabajoHallazgos').value);
-  const contenidoLineaActual = [...extrasPartes, generalLimpio].filter(Boolean).join(' · ');
+  const generalLimpio = limpiarTextoLinea(document.getElementById('trabajoHallazgos').value);
+  const camposNuevoRegistro = generalLimpio
+    ? [...camposExtras, `Observaciones: ${generalLimpio}`]
+    : camposExtras;
 
   const recordatorioSeguimiento = document.getElementById('trabajoRecordatorioFutura').value;
   const insumos = document.getElementById('trabajoInsumos').value.trim();
@@ -1513,16 +1680,17 @@ function handleTrabajoSubmit(e) {
     const idx = state.trabajos.findIndex((item) => String(item.id) === String(editId));
     if (idx !== -1) {
       const previo = state.trabajos[idx];
-      const historialPrevio = String(previo.hallazgos_detalles || '').trim();
-      const cantidadPrevias = contarEntradasHistorial(historialPrevio);
-      const etiquetaNueva = formatOrdinalEtiqueta(cantidadPrevias + 1);
-      const nuevaLinea = contenidoLineaActual
-        ? `${etiquetaNueva}: ${contenidoLineaActual}`
-        : etiquetaNueva;
+      const registrosPrevios = parsearRegistrosHistorial(previo.hallazgos_detalles);
 
-      const hallazgosActualizados = historialPrevio
-        ? `${historialPrevio}\n${nuevaLinea}`
-        : nuevaLinea;
+      if (camposNuevoRegistro.length > 0) {
+        registrosPrevios.push({
+          numero: registrosPrevios.length + 1,
+          titulo: formatRegistroTitulo(registrosPrevios.length + 1),
+          campos: camposNuevoRegistro
+        });
+      }
+
+      const hallazgosActualizados = serializarRegistrosHistorial(registrosPrevios);
 
       state.trabajos[idx] = Object.assign({}, previo, {
         cita_id: citaId || previo.cita_id || '',
@@ -1540,9 +1708,13 @@ function handleTrabajoSubmit(e) {
       });
     }
   } else {
-    const primeraLinea = contenidoLineaActual
-      ? `1er registro: ${contenidoLineaActual}`
-      : '1er registro';
+    const registrosIniciales = [
+      {
+        numero: 1,
+        titulo: formatRegistroTitulo(1),
+        campos: camposNuevoRegistro.length > 0 ? camposNuevoRegistro : ['Sin observaciones']
+      }
+    ];
 
     state.trabajos.push({
       id: `trab_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
@@ -1552,7 +1724,7 @@ function handleTrabajoSubmit(e) {
       cliente_estancia: cl ? cl.nombre_productor_estancia : (citaObj ? citaObj.cliente_estancia : ''),
       dueno: cl ? cl.dueno || '' : (citaObj ? citaObj.dueno || '' : ''),
       tipo_trabajo: tipo,
-      hallazgos_detalles: primeraLinea,
+      hallazgos_detalles: serializarRegistrosHistorial(registrosIniciales),
       insumos,
       recordatorio_seguimiento: recordatorioSeguimiento,
       estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
