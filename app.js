@@ -1,6 +1,6 @@
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
-  STORAGE_KEY: 'dogsultorias_egw_v17_state'
+  STORAGE_KEY: 'dogsultorias_egw_v18_state'
 };
 
 const SERVICIOS_CONOCIDOS = [
@@ -122,6 +122,29 @@ function formatTiempoTranscurrido(timestamp) {
 
   const diffDias = Math.floor(diffHoras / 24);
   return diffDias === 1 ? 'hace 1 día' : `hace ${diffDias} días`;
+}
+
+function formatOrdinalEtiqueta(numeroOrden) {
+  if (numeroOrden === 1) return '1er registro';
+  if (numeroOrden === 2) return '2do cambio';
+  if (numeroOrden === 3) return '3er cambio';
+  return `${numeroOrden}to cambio`;
+}
+
+function contarEntradasHistorial(textoPrevio) {
+  if (!textoPrevio || !String(textoPrevio).trim()) return 0;
+  const lineas = String(textoPrevio)
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  return Math.max(1, lineas.length);
+}
+
+function limpiarTextoSinSaltos(txt) {
+  return String(txt || '')
+    .replace(/\r?\n+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 let state = {
@@ -1250,7 +1273,8 @@ function renderPerfilCliente() {
       const info = document.createElement('div');
       info.innerHTML = `
         <div class="item-title">${t.tipo_trabajo} — ${t.fecha}</div>
-        <div class="item-meta">${t.hallazgos_detalles || 'Sin observaciones'} ${t.insumos ? `· Insumos: ${t.insumos}` : ''}</div>
+        <div class="item-meta" style="white-space: pre-line;">${t.hallazgos_detalles || 'Sin observaciones'}</div>
+        ${t.insumos ? `<div class="item-meta">Insumos: ${t.insumos}</div>` : ''}
         ${t.recordatorio_seguimiento ? `<div class="item-meta">Recordatorio futuro: ${String(t.recordatorio_seguimiento).replace('T', ' ')}</div>` : ''}
       `;
 
@@ -1472,35 +1496,54 @@ function handleTrabajoSubmit(e) {
   const citaIdx = citaId ? state.citas.findIndex((c) => String(c.id) === String(citaId)) : -1;
   const citaObj = citaIdx !== -1 ? state.citas[citaIdx] : null;
 
-  const extras = Array.from(document.querySelectorAll('.dyn-input'))
-    .map((inp) => (inp.value.trim() ? `${inp.dataset.label}: ${inp.value.trim()}` : ''))
-    .filter(Boolean)
-    .join(' | ');
+  const extrasPartes = Array.from(document.querySelectorAll('.dyn-input'))
+    .map((inp) => {
+      const val = limpiarTextoSinSaltos(inp.value);
+      return val ? `${limpiarTextoSinSaltos(inp.dataset.label)}: ${val}` : '';
+    })
+    .filter(Boolean);
 
-  const general = document.getElementById('trabajoHallazgos').value.trim();
-  const hallazgos = [extras, general].filter(Boolean).join(' — ');
+  const generalLimpio = limpiarTextoSinSaltos(document.getElementById('trabajoHallazgos').value);
+  const contenidoLineaActual = [...extrasPartes, generalLimpio].filter(Boolean).join(' · ');
+
   const recordatorioSeguimiento = document.getElementById('trabajoRecordatorioFutura').value;
   const insumos = document.getElementById('trabajoInsumos').value.trim();
 
   if (editId) {
     const idx = state.trabajos.findIndex((item) => String(item.id) === String(editId));
     if (idx !== -1) {
-      state.trabajos[idx] = Object.assign({}, state.trabajos[idx], {
-        cita_id: citaId || state.trabajos[idx].cita_id || '',
+      const previo = state.trabajos[idx];
+      const historialPrevio = String(previo.hallazgos_detalles || '').trim();
+      const cantidadPrevias = contarEntradasHistorial(historialPrevio);
+      const etiquetaNueva = formatOrdinalEtiqueta(cantidadPrevias + 1);
+      const nuevaLinea = contenidoLineaActual
+        ? `${etiquetaNueva}: ${contenidoLineaActual}`
+        : etiquetaNueva;
+
+      const hallazgosActualizados = historialPrevio
+        ? `${historialPrevio}\n${nuevaLinea}`
+        : nuevaLinea;
+
+      state.trabajos[idx] = Object.assign({}, previo, {
+        cita_id: citaId || previo.cita_id || '',
         fecha,
         cliente_id: clienteId,
         cliente_estancia: cl
           ? cl.nombre_productor_estancia
-          : (citaObj ? citaObj.cliente_estancia : state.trabajos[idx].cliente_estancia),
-        dueno: cl ? cl.dueno || '' : (citaObj ? citaObj.dueno || '' : state.trabajos[idx].dueno || ''),
+          : (citaObj ? citaObj.cliente_estancia : previo.cliente_estancia),
+        dueno: cl ? cl.dueno || '' : (citaObj ? citaObj.dueno || '' : previo.dueno || ''),
         tipo_trabajo: tipo,
-        hallazgos_detalles: hallazgos,
+        hallazgos_detalles: hallazgosActualizados,
         insumos,
         recordatorio_seguimiento: recordatorioSeguimiento,
         estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
       });
     }
   } else {
+    const primeraLinea = contenidoLineaActual
+      ? `1er registro: ${contenidoLineaActual}`
+      : '1er registro';
+
     state.trabajos.push({
       id: `trab_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
       cita_id: citaId || '',
@@ -1509,7 +1552,7 @@ function handleTrabajoSubmit(e) {
       cliente_estancia: cl ? cl.nombre_productor_estancia : (citaObj ? citaObj.cliente_estancia : ''),
       dueno: cl ? cl.dueno || '' : (citaObj ? citaObj.dueno || '' : ''),
       tipo_trabajo: tipo,
-      hallazgos_detalles: hallazgos,
+      hallazgos_detalles: primeraLinea,
       insumos,
       recordatorio_seguimiento: recordatorioSeguimiento,
       estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
