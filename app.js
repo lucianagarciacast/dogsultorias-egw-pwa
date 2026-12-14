@@ -266,7 +266,7 @@ let state = {
 
 function filtrarCitasNoEliminadas(listaCitas) {
   const borradas = new Set(
-    (state.deleted?.citas || []).map((id) => String(id).trim()).filter(Boolean)
+    ((state.deleted && state.deleted.citas) || []).map((id) => String(id).trim()).filter(Boolean)
   );
   return (Array.isArray(listaCitas) ? listaCitas : []).filter(
     (c) => !borradas.has(String(c.id || '').trim())
@@ -382,9 +382,9 @@ function getPendientesCount() {
     state.citas.filter((i) => i.estado_sincronizacion !== 'sincronizado').length +
     state.clientes.filter((i) => i.estado_sincronizacion !== 'sincronizado').length +
     state.trabajos.filter((i) => i.estado_sincronizacion !== 'sincronizado').length +
-    (state.deleted.citas?.length || 0) +
-    (state.deleted.clientes?.length || 0) +
-    (state.deleted.trabajos?.length || 0)
+    ((state.deleted && state.deleted.citas && state.deleted.citas.length) || 0) +
+    ((state.deleted && state.deleted.clientes && state.deleted.clientes.length) || 0) +
+    ((state.deleted && state.deleted.trabajos && state.deleted.trabajos.length) || 0)
   );
 }
 
@@ -419,9 +419,9 @@ async function sincronizarConGoogle() {
     pendientesCitas.length > 0 ||
     pendientesClientes.length > 0 ||
     pendientesTrabajos.length > 0 ||
-    (state.deleted.citas?.length || 0) > 0 ||
-    (state.deleted.clientes?.length || 0) > 0 ||
-    (state.deleted.trabajos?.length || 0) > 0;
+    ((state.deleted && state.deleted.citas && state.deleted.citas.length) || 0) > 0 ||
+    ((state.deleted && state.deleted.clientes && state.deleted.clientes.length) || 0) > 0 ||
+    ((state.deleted && state.deleted.trabajos && state.deleted.trabajos.length) || 0) > 0;
 
   try {
     if (tieneEnvios) {
@@ -483,7 +483,8 @@ function getCitaServicioValor() {
   const sel = document.getElementById('citaServicio');
   if (!sel) return '';
   if (sel.value === '__MANUAL__') {
-    return (document.getElementById('citaServicioManual')?.value || '').trim();
+    const manual = document.getElementById('citaServicioManual');
+    return manual ? manual.value.trim() : '';
   }
   return sel.value;
 }
@@ -517,7 +518,8 @@ function getTrabajoTipoValor() {
   const sel = document.getElementById('trabajoTipo');
   if (!sel) return '';
   if (sel.value === '__MANUAL__') {
-    return (document.getElementById('trabajoTipoManual')?.value || '').trim();
+    const manual = document.getElementById('trabajoTipoManual');
+    return manual ? manual.value.trim() : '';
   }
   return sel.value;
 }
@@ -820,7 +822,7 @@ function renderCitasDia() {
   citasDia.forEach((c) => {
     const yaInicio = citaYaInicio(c);
     const trabajoVinculado = state.trabajos.find((t) => String(t.cita_id) === String(c.id));
-    const servicioMostrado = trabajoVinculado?.tipo_trabajo || c.tipo_trabajo;
+    const servicioMostrado = (trabajoVinculado && trabajoVinculado.tipo_trabajo) || c.tipo_trabajo;
     const trabajoCargado = Boolean(trabajoVinculado);
     const alertasTxt = Array.isArray(c.alertas_horas) && c.alertas_horas.length
       ? `Alertas: ${c.alertas_horas.join('h, ')}h`
@@ -830,7 +832,7 @@ function renderCitasDia() {
       ? renderListadoRegistrosHtml(trabajoVinculado.hallazgos_detalles)
       : '';
 
-    const seguimientoHtml = trabajoVinculado?.recordatorio_seguimiento
+    const seguimientoHtml = trabajoVinculado && trabajoVinculado.recordatorio_seguimiento
       ? `<div class="item-meta" style="margin-top:4px; color:#1d4ed8; font-weight:600;">Seguimiento de ${escapeHtml(trabajoVinculado.tipo_trabajo)} con ${escapeHtml(trabajoVinculado.cliente_estancia)} (${escapeHtml(formatSeguimientoFechaHora(trabajoVinculado.recordatorio_seguimiento))})</div>`
       : '';
 
@@ -1049,7 +1051,8 @@ function handleCitaSubmit(e) {
   const horaFin = document.getElementById('citaFin').value;
   const clienteId = document.getElementById('citaClienteSelect').value;
   const tipoTrabajo = getCitaServicioValor();
-  const alertaPersonalizada = document.getElementById('citaAlertaPersonalizada')?.value || '';
+  const alertaPersEl = document.getElementById('citaAlertaPersonalizada');
+  const alertaPersonalizada = alertaPersEl ? alertaPersEl.value : '';
   const notas = document.getElementById('citaNotas').value.trim();
 
   if (!fecha || !horaInicio || !horaFin || !clienteId || !tipoTrabajo) {
@@ -1240,7 +1243,8 @@ function eliminarCliente(clienteId) {
 }
 
 function renderClientes() {
-  const q = (document.getElementById('buscarClienteInput')?.value || '').toLowerCase().trim();
+  const buscarEl = document.getElementById('buscarClienteInput');
+  const q = (buscarEl ? buscarEl.value : '').toLowerCase().trim();
   const cont = document.getElementById('listaClientes');
   if (!cont) return;
 
@@ -1364,7 +1368,8 @@ function renderClientes() {
 function seleccionarCliente(clienteId) {
   state.selectedClientId = clienteId;
   renderPerfilCliente();
-  document.getElementById('perfilClienteCard')?.scrollIntoView({ behavior: 'smooth' });
+  const perfil = document.getElementById('perfilClienteCard');
+  if (perfil) perfil.scrollIntoView({ behavior: 'smooth' });
 }
 
 function eliminarTrabajo(trabajoId) {
@@ -1799,7 +1804,8 @@ function handleTrabajoSubmit(e) {
     ? [...camposExtras, `Observaciones: ${generalLimpio}`]
     : camposExtras;
 
-  const recordatorioSeguimiento = document.getElementById('trabajoRecordatorioFutura')?.value || '';
+  const recEl = document.getElementById('trabajoRecordatorioFutura');
+  const recordatorioSeguimiento = recEl ? recEl.value : '';
   const insumos = document.getElementById('trabajoInsumos').value.trim();
 
   if (editId) {
@@ -1874,8 +1880,7 @@ function handleTrabajoSubmit(e) {
   document.getElementById('trabajoCitaId').value = '';
   document.getElementById('trabajoHallazgos').value = '';
   document.getElementById('trabajoInsumos').value = '';
-  const recInp = document.getElementById('trabajoRecordatorioFutura');
-  if (recInp) recInp.value = '';
+  if (recEl) recEl.value = '';
   document.getElementById('trabajoTipoManual').value = '';
   saveState(true);
   if (state.isOnline) sincronizarConGoogle();
@@ -2027,7 +2032,7 @@ function bindSafe(id, eventName, handler) {
   if (el) el.addEventListener(eventName, handler);
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+function iniciarApp() {
   try {
     loadState();
     initNavigation();
@@ -2037,7 +2042,7 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch (err) {
     console.error('Error al renderizar vista inicial:', err);
     const cont = document.getElementById('listaCitasDia');
-    if (cont && cont.textContent.includes('Cargando')) {
+    if (cont) {
       cont.innerHTML = '<p class="item-meta">No hay citas para esta fecha.</p>';
     }
   }
@@ -2074,7 +2079,8 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   bindSafe('btnToggleCalendar', 'click', () => {
-    document.getElementById('calendarExpandBox')?.classList.toggle('open');
+    const box = document.getElementById('calendarExpandBox');
+    if (box) box.classList.toggle('open');
   });
 
   bindSafe('btnIrHoy', 'click', () => {
@@ -2088,7 +2094,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   bindSafe('fabNuevaCita', 'click', abrirNuevaCita);
   bindSafe('cerrarModalCita', 'click', () => {
-    document.getElementById('modalCita')?.classList.remove('open');
+    const m = document.getElementById('modalCita');
+    if (m) m.classList.remove('open');
   });
 
   bindSafe('btnInlineNuevoCliente', 'click', () => {
@@ -2101,12 +2108,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   bindSafe('btnAbrirNuevoCliente', 'click', abrirNuevoClienteModal);
   bindSafe('cerrarModalCliente', 'click', () => {
-    document.getElementById('modalCliente')?.classList.remove('open');
+    const m = document.getElementById('modalCliente');
+    if (m) m.classList.remove('open');
   });
   bindSafe('formCliente', 'submit', handleClienteSubmit);
 
   bindSafe('cerrarModalTrabajo', 'click', () => {
-    document.getElementById('modalTrabajo')?.classList.remove('open');
+    const m = document.getElementById('modalTrabajo');
+    if (m) m.classList.remove('open');
   });
   bindSafe('formTrabajo', 'submit', handleTrabajoSubmit);
 
@@ -2138,5 +2147,12 @@ document.addEventListener('DOMContentLoaded', () => {
     revisarAlertasYRecordatorios();
     renderLastSyncBadge();
   }, 60000);
+
   if (state.isOnline) sincronizarConGoogle();
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', iniciarApp);
+} else {
+  iniciarApp();
+}
