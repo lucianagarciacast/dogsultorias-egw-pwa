@@ -1,11 +1,7 @@
 const CONFIG = {
-  APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
-  STORAGE_KEY: 'dogsultorias_egw_v23_state',
+  APPS_SCRIPT_URL: 'TU_URL_DE_GOOGLE_APPS_SCRIPT_AQUI',
+  STORAGE_KEY: 'dogsultorias_egw_v19_state',
   PREVIOUS_STORAGE_KEYS: [
-    'dogsultorias_egw_v22_state',
-    'dogsultorias_egw_v21_state',
-    'dogsultorias_egw_v20_state',
-    'dogsultorias_egw_v19_state',
     'dogsultorias_egw_v18_state',
     'dogsultorias_egw_v17_state',
     'dogsultorias_egw_v16_state',
@@ -83,16 +79,6 @@ function normalizeDateStr(val) {
     return `${y}-${m}-${d}`;
   }
   return '';
-}
-
-function getSeguimientoDateStr(recordatorioSeguimiento) {
-  if (!recordatorioSeguimiento) return '';
-  return normalizeDateStr(String(recordatorioSeguimiento).slice(0, 10));
-}
-
-function formatSeguimientoFechaHora(recordatorioSeguimiento) {
-  if (!recordatorioSeguimiento) return '';
-  return String(recordatorioSeguimiento).replace('T', ' ').trim();
 }
 
 function normalizeTimeStr(val) {
@@ -188,8 +174,8 @@ function parsearRegistrosHistorial(textoPrevio) {
         const end = idx + 1 < matches.length ? matches[idx + 1].index : raw.length;
         const cuerpo = raw.slice(start, end).trim();
         const campos = cuerpo
-          .split(/\s*\|\s*|\s*·\s*|\r?\n/)
-          .map((c) => c.replace(/^\s*-\s*/, '').trim())
+          .split(/\s*\|\s*|\s*·\s*/)
+          .map((c) => c.trim())
           .filter(Boolean);
         return {
           numero: idx + 1,
@@ -205,7 +191,7 @@ function parsearRegistrosHistorial(textoPrevio) {
     .map((bloque, idx) => {
       const campos = bloque
         .split(/\s*\|\s*|\s*·\s*|\r?\n/)
-        .map((c) => c.replace(/^\s*-\s*/, '').trim())
+        .map((c) => c.trim())
         .filter(Boolean);
       return {
         numero: idx + 1,
@@ -266,15 +252,6 @@ let state = {
   sentAlerts: {}
 };
 
-function filtrarCitasNoEliminadas(listaCitas) {
-  const borradas = new Set(
-    ((state.deleted && state.deleted.citas) || []).map((id) => String(id).trim()).filter(Boolean)
-  );
-  return (Array.isArray(listaCitas) ? listaCitas : []).filter(
-    (c) => !borradas.has(String(c.id || '').trim())
-  );
-}
-
 function normalizeRemoteCita(c) {
   let alertas = [];
   if (Array.isArray(c.alertas_horas)) {
@@ -331,14 +308,12 @@ function loadState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       state.lastSyncTimestamp = typeof parsed.lastSyncTimestamp === 'number' ? parsed.lastSyncTimestamp : null;
-      state.deleted = parsed.deleted || { citas: [], clientes: [], trabajos: [] };
-      state.citas = filtrarCitasNoEliminadas(
-        (Array.isArray(parsed.citas) ? parsed.citas : []).map(normalizeRemoteCita)
-      );
+      state.citas = (Array.isArray(parsed.citas) ? parsed.citas : []).map(normalizeRemoteCita);
       state.clientes = (Array.isArray(parsed.clientes) ? parsed.clientes : []).map((cl) =>
         Object.assign({}, cl, { id: String(cl.id || '') })
       );
       state.trabajos = (Array.isArray(parsed.trabajos) ? parsed.trabajos : []).map(normalizeRemoteTrabajo);
+      state.deleted = parsed.deleted || { citas: [], clientes: [], trabajos: [] };
       state.sentAlerts = parsed.sentAlerts || {};
 
       if (migradoDesdeAnterior) {
@@ -384,9 +359,9 @@ function getPendientesCount() {
     state.citas.filter((i) => i.estado_sincronizacion !== 'sincronizado').length +
     state.clientes.filter((i) => i.estado_sincronizacion !== 'sincronizado').length +
     state.trabajos.filter((i) => i.estado_sincronizacion !== 'sincronizado').length +
-    ((state.deleted && state.deleted.citas && state.deleted.citas.length) || 0) +
-    ((state.deleted && state.deleted.clientes && state.deleted.clientes.length) || 0) +
-    ((state.deleted && state.deleted.trabajos && state.deleted.trabajos.length) || 0)
+    (state.deleted.citas?.length || 0) +
+    (state.deleted.clientes?.length || 0) +
+    (state.deleted.trabajos?.length || 0)
   );
 }
 
@@ -421,9 +396,9 @@ async function sincronizarConGoogle() {
     pendientesCitas.length > 0 ||
     pendientesClientes.length > 0 ||
     pendientesTrabajos.length > 0 ||
-    ((state.deleted && state.deleted.citas && state.deleted.citas.length) || 0) > 0 ||
-    ((state.deleted && state.deleted.clientes && state.deleted.clientes.length) || 0) > 0 ||
-    ((state.deleted && state.deleted.trabajos && state.deleted.trabajos.length) || 0) > 0;
+    (state.deleted.citas?.length || 0) > 0 ||
+    (state.deleted.clientes?.length || 0) > 0 ||
+    (state.deleted.trabajos?.length || 0) > 0;
 
   try {
     if (tieneEnvios) {
@@ -456,7 +431,7 @@ async function sincronizarConGoogle() {
             state.clientes = remote.clientes.map((cl) => Object.assign({}, cl, { id: String(cl.id || '') }));
           }
           if (Array.isArray(remote.citas) && (remote.citas.length > 0 || state.citas.length === 0)) {
-            state.citas = filtrarCitasNoEliminadas(remote.citas.map(normalizeRemoteCita));
+            state.citas = remote.citas.map(normalizeRemoteCita);
           }
           if (Array.isArray(remote.trabajos) && (remote.trabajos.length > 0 || state.trabajos.length === 0)) {
             state.trabajos = remote.trabajos.map(normalizeRemoteTrabajo);
@@ -482,13 +457,11 @@ function syncCitaServicioManual() {
 }
 
 function getCitaServicioValor() {
-  const sel = document.getElementById('citaServicio');
-  if (!sel) return '';
-  if (sel.value === '__MANUAL__') {
-    const manual = document.getElementById('citaServicioManual');
-    return manual ? manual.value.trim() : '';
+  const sel = document.getElementById('citaServicio').value;
+  if (sel === '__MANUAL__') {
+    return document.getElementById('citaServicioManual').value.trim();
   }
-  return sel.value;
+  return sel;
 }
 
 function setCitaServicioValor(valor) {
@@ -517,13 +490,11 @@ function syncTrabajoTipoManual() {
 }
 
 function getTrabajoTipoValor() {
-  const sel = document.getElementById('trabajoTipo');
-  if (!sel) return '';
-  if (sel.value === '__MANUAL__') {
-    const manual = document.getElementById('trabajoTipoManual');
-    return manual ? manual.value.trim() : '';
+  const sel = document.getElementById('trabajoTipo').value;
+  if (sel === '__MANUAL__') {
+    return document.getElementById('trabajoTipoManual').value.trim();
   }
-  return sel.value;
+  return sel;
 }
 
 function setTrabajoTipoValor(valor) {
@@ -621,7 +592,7 @@ function revisarAlertasYRecordatorios() {
       if (!Number.isNaN(segDt.getTime()) && ahora >= segDt) {
         dispararNotificacion(
           `seg_${t.id}_${t.recordatorio_seguimiento}`,
-          `Seguimiento de ${t.tipo_trabajo} con ${t.cliente_estancia}`
+          `Seguimiento — ${t.cliente_estancia} (${t.tipo_trabajo})`
         );
       }
     }
@@ -637,9 +608,6 @@ function citaYaInicio(cita) {
 function getDayDotFlags(isoDate) {
   const citasDelDia = state.citas.filter((c) => c.fecha === isoDate);
   const trabajosDelDia = state.trabajos.filter((t) => t.fecha === isoDate);
-  const seguimientosDelDia = state.trabajos.filter(
-    (t) => t.recordatorio_seguimiento && getSeguimientoDateStr(t.recordatorio_seguimiento) === isoDate
-  );
 
   const faltaCargarTrabajo = citasDelDia.some(
     (c) => citaYaInicio(c) && !state.trabajos.some((t) => String(t.cita_id) === String(c.id))
@@ -649,8 +617,7 @@ function getDayDotFlags(isoDate) {
 
   return {
     rojo: tieneCitaOTrabajoRegistrado,
-    amarillo: faltaCargarTrabajo,
-    seguimiento: seguimientosDelDia.length > 0
+    amarillo: faltaCargarTrabajo
   };
 }
 
@@ -660,7 +627,7 @@ function buildDayCarousel() {
 
   const base = new Date(`${getTodayStr()}T12:00:00`);
   const dias = [];
-  for (let offset = -3; offset <= 30; offset++) {
+  for (let offset = -3; offset <= 14; offset++) {
     const d = new Date(base);
     d.setDate(base.getDate() + offset);
     const iso = d.toISOString().slice(0, 10);
@@ -678,7 +645,6 @@ function buildDayCarousel() {
         <span class="dots-row">
           ${item.rojo ? '<i class="dot-rojo"></i>' : ''}
           ${item.amarillo ? '<i class="dot-amarillo"></i>' : ''}
-          ${item.seguimiento ? '<i class="dot-seguimiento"></i>' : ''}
         </span>
       </button>`
     )
@@ -725,7 +691,6 @@ function buildExpandedCalendar() {
       <span class="dots-row">
         ${flags.rojo ? '<i class="dot-rojo"></i>' : ''}
         ${flags.amarillo ? '<i class="dot-amarillo"></i>' : ''}
-        ${flags.seguimiento ? '<i class="dot-seguimiento"></i>' : ''}
       </span>
     </button>`;
   }
@@ -742,123 +707,6 @@ function buildExpandedCalendar() {
   });
 }
 
-function eliminarNotificacionSeguimiento(trabajoId) {
-  const targetId = String(trabajoId || '').trim();
-  if (!targetId) return;
-  const idx = (state.trabajos || []).findIndex((t) => String(t.id || '').trim() === targetId);
-  if (idx === -1) return;
-
-  const oldVal = state.trabajos[idx].recordatorio_seguimiento || '';
-  state.trabajos[idx] = Object.assign({}, state.trabajos[idx], {
-    recordatorio_seguimiento: '',
-    estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
-  });
-
-  if (oldVal) {
-    delete state.sentAlerts[`seg_${targetId}_${oldVal}`];
-  }
-
-  saveState(true);
-  if (state.isOnline && typeof sincronizarConGoogle === 'function') {
-    sincronizarConGoogle();
-  }
-}
-
-function eliminarNotificacionCita(citaId) {
-  const targetId = String(citaId || '').trim();
-  if (!targetId) return;
-  const idx = (state.citas || []).findIndex((c) => String(c.id || '').trim() === targetId);
-  if (idx === -1) return;
-
-  const cita = state.citas[idx];
-  const oldCustom = cita.alerta_personalizada || '';
-  const oldHoras = Array.isArray(cita.alertas_horas) ? cita.alertas_horas : [];
-
-  state.citas[idx] = Object.assign({}, cita, {
-    alerta_personalizada: '',
-    alertas_horas: [],
-    estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
-  });
-
-  if (oldCustom) {
-    delete state.sentAlerts[`custom_${targetId}_${oldCustom}`];
-  }
-  oldHoras.forEach((h) => {
-    delete state.sentAlerts[`pre_${targetId}_${h}`];
-  });
-
-  saveState(true);
-  if (state.isOnline && typeof sincronizarConGoogle === 'function') {
-    sincronizarConGoogle();
-  }
-}
-
-function ensureSeguimientosDiaBox() {
-  const listaCitas = document.getElementById('listaCitasDia');
-  if (!listaCitas || !listaCitas.parentNode) return null;
-
-  let box = document.getElementById('seguimientosDiaBox');
-  if (!box) {
-    box = document.createElement('div');
-    box.id = 'seguimientosDiaBox';
-    box.style.marginTop = '12px';
-    listaCitas.parentNode.insertBefore(box, listaCitas.nextSibling);
-  }
-  return box;
-}
-
-function renderSeguimientosDia() {
-  const box = ensureSeguimientosDiaBox();
-  if (!box) return;
-
-  const seguimientosDia = (state.trabajos || []).filter(
-    (t) => t.recordatorio_seguimiento && getSeguimientoDateStr(t.recordatorio_seguimiento) === state.selectedDate
-  );
-
-  if (!seguimientosDia.length) {
-    box.innerHTML = '';
-    box.style.display = 'none';
-    return;
-  }
-
-  box.style.display = 'block';
-  box.innerHTML = '<h4 class="section-title" style="font-size:0.92rem; margin-bottom:8px;">Seguimientos programados</h4>';
-
-  seguimientosDia.forEach((t) => {
-    const item = document.createElement('div');
-    item.className = 'list-item';
-    item.style.borderLeft = '4px solid #2563eb';
-
-    const row = document.createElement('div');
-    row.className = 'item-top-row';
-    row.style.alignItems = 'center';
-    row.style.gap = '8px';
-
-    const info = document.createElement('div');
-    info.innerHTML = `
-      <div class="item-title">Seguimiento de ${escapeHtml(t.tipo_trabajo)} con ${escapeHtml(t.cliente_estancia)}</div>
-      <div class="item-meta">Fecha/hora: ${escapeHtml(formatSeguimientoFechaHora(t.recordatorio_seguimiento))} · Trabajo del ${escapeHtml(t.fecha)}</div>
-    `;
-
-    const btnDelNotif = document.createElement('button');
-    btnDelNotif.type = 'button';
-    btnDelNotif.className = 'btn btn-outline btn-sm';
-    btnDelNotif.style.color = '#dc2626';
-    btnDelNotif.style.borderColor = '#fca5a5';
-    btnDelNotif.textContent = 'Eliminar notificación';
-    btnDelNotif.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      eliminarNotificacionSeguimiento(t.id);
-    });
-
-    row.appendChild(info);
-    row.appendChild(btnDelNotif);
-    item.appendChild(row);
-    box.appendChild(item);
-  });
-}
-
 function renderInicio() {
   buildDayCarousel();
   buildExpandedCalendar();
@@ -872,42 +720,57 @@ function renderInicio() {
   if (titulo) titulo.textContent = esHoy ? 'Citas de hoy' : `Citas del ${state.selectedDate}`;
 
   renderCitasDia();
-  renderSeguimientosDia();
 }
 
 function closeAllMenus() {
   document.querySelectorAll('.dots-menu').forEach((m) => m.classList.remove('open'));
 }
 
-function eliminarCita(citaId) {
-  const targetId = String(citaId || '').trim();
-  if (!targetId) return;
+function ensureInicioDelegation() {
+  const cont = document.getElementById('listaCitasDia');
+  if (!cont || cont.dataset.delegatedBound === '1') return;
+  cont.dataset.delegatedBound = '1';
 
-  state.deleted = state.deleted || { citas: [], clientes: [], trabajos: [] };
-  state.deleted.citas = Array.from(
-    new Set([...(state.deleted.citas || []).map((id) => String(id).trim()), targetId])
-  );
+  cont.addEventListener('click', (ev) => {
+    const dotsBtn = ev.target.closest('.dots-btn');
+    if (dotsBtn) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const menu = dotsBtn.nextElementSibling;
+      const wasOpen = menu && menu.classList.contains('open');
+      closeAllMenus();
+      if (menu && !wasOpen) menu.classList.add('open');
+      return;
+    }
 
-  state.citas = (state.citas || []).filter((c) => String(c.id || '').trim() !== targetId);
+    const actionBtn = ev.target.closest('button[data-action]');
+    if (!actionBtn) return;
 
-  state.trabajos = (state.trabajos || []).map((t) =>
-    String(t.cita_id || '').trim() === targetId
-      ? Object.assign({}, t, {
-          cita_id: '',
-          estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
-        })
-      : t
-  );
+    ev.preventDefault();
+    ev.stopPropagation();
 
-  saveState(true);
-  if (state.isOnline && typeof sincronizarConGoogle === 'function') {
-    sincronizarConGoogle();
-  }
+    const action = actionBtn.getAttribute('data-action');
+    const citaId = actionBtn.getAttribute('data-cita-id') || '';
+    const trabajoId = actionBtn.getAttribute('data-trabajo-id') || '';
+
+    closeAllMenus();
+
+    if (action === 'editar-cita') {
+      abrirEditarCita(citaId);
+    } else if (action === 'editar-trabajo') {
+      abrirEditarTrabajo(trabajoId);
+    } else if (action === 'registrar-trabajo') {
+      abrirRegistrarTrabajoDesdeCita(citaId);
+    } else if (action === 'eliminar-cita') {
+      eliminarCita(citaId);
+    }
+  });
 }
 
 function renderCitasDia() {
   const cont = document.getElementById('listaCitasDia');
   if (!cont) return;
+  ensureInicioDelegation();
 
   const citasDia = (state.citas || [])
     .filter((c) => c.fecha === state.selectedDate)
@@ -918,171 +781,62 @@ function renderCitasDia() {
     return;
   }
 
-  cont.innerHTML = '';
+  cont.innerHTML = citasDia
+    .map((c) => {
+      const yaInicio = citaYaInicio(c);
+      const trabajoVinculado = (state.trabajos || []).find((t) => String(t.cita_id) === String(c.id));
+      const servicioMostrado = (trabajoVinculado && trabajoVinculado.tipo_trabajo) || c.tipo_trabajo;
+      const trabajoCargado = Boolean(trabajoVinculado);
+      const alertasTxt = Array.isArray(c.alertas_horas) && c.alertas_horas.length
+        ? `Alertas: ${c.alertas_horas.join('h, ')}h`
+        : '';
 
-  citasDia.forEach((c) => {
-    const yaInicio = citaYaInicio(c);
-    const trabajoVinculado = (state.trabajos || []).find((t) => String(t.cita_id) === String(c.id));
-    const servicioMostrado = (trabajoVinculado && trabajoVinculado.tipo_trabajo) || c.tipo_trabajo;
-    const trabajoCargado = Boolean(trabajoVinculado);
-    const alertasTxt = Array.isArray(c.alertas_horas) && c.alertas_horas.length
-      ? `Alertas: ${c.alertas_horas.join('h, ')}h`
-      : '';
-    const tieneAlertaCita = Boolean(c.alerta_personalizada) || (Array.isArray(c.alertas_horas) && c.alertas_horas.length > 0);
+      const registrosHtml = trabajoVinculado
+        ? renderListadoRegistrosHtml(trabajoVinculado.hallazgos_detalles)
+        : '';
 
-    const registrosHtml = trabajoVinculado
-      ? renderListadoRegistrosHtml(trabajoVinculado.hallazgos_detalles)
-      : '';
+      const seguimientoHtml = trabajoVinculado && trabajoVinculado.recordatorio_seguimiento
+        ? `<div class="item-meta" style="margin-top:4px; color:#1d4ed8; font-weight:600;">Seguimiento de ${escapeHtml(trabajoVinculado.tipo_trabajo)} con ${escapeHtml(trabajoVinculado.cliente_estancia)} (${escapeHtml(String(trabajoVinculado.recordatorio_seguimiento).replace('T', ' '))})</div>`
+        : '';
 
-    const seguimientoHtml = trabajoVinculado && trabajoVinculado.recordatorio_seguimiento
-      ? `<div class="item-meta" style="margin-top:4px; color:#1d4ed8; font-weight:600;">Seguimiento de ${escapeHtml(trabajoVinculado.tipo_trabajo)} con ${escapeHtml(trabajoVinculado.cliente_estancia)} (${escapeHtml(formatSeguimientoFechaHora(trabajoVinculado.recordatorio_seguimiento))})</div>`
-      : '';
+      const trabajoMenuBtn = trabajoVinculado
+        ? `<button type="button" data-action="editar-trabajo" data-trabajo-id="${escapeHtml(String(trabajoVinculado.id))}">Editar trabajo</button>`
+        : `<button type="button" data-action="registrar-trabajo" data-cita-id="${escapeHtml(String(c.id))}">Registrar trabajo</button>`;
 
-    const card = document.createElement('div');
-    card.className = 'list-item';
-    card.style.overflow = 'visible';
-
-    const topRow = document.createElement('div');
-    topRow.className = 'item-top-row';
-
-    const infoDiv = document.createElement('div');
-    infoDiv.innerHTML = `
-      <div class="item-title">${escapeHtml(c.cliente_estancia)} — ${escapeHtml(servicioMostrado)}</div>
-      <div class="item-meta">${escapeHtml(c.hora_inicio)} a ${escapeHtml(c.hora_fin)} ${c.dueno ? `· Dueño/a: ${escapeHtml(c.dueno)}` : ''} ${c.notas ? `· ${escapeHtml(c.notas)}` : ''}</div>
-      ${alertasTxt ? `<div class="item-meta">${escapeHtml(alertasTxt)}</div>` : ''}
-      ${c.alerta_personalizada ? `<div class="item-meta">Alerta personalizada: ${escapeHtml(String(c.alerta_personalizada).replace('T', ' '))}</div>` : ''}
-      ${trabajoVinculado ? registrosHtml : ''}
-      ${seguimientoHtml}
-    `;
-
-    const menuWrap = document.createElement('div');
-    menuWrap.className = 'menu-wrap';
-    menuWrap.style.position = 'relative';
-    menuWrap.style.zIndex = '20';
-
-    const dotsBtn = document.createElement('button');
-    dotsBtn.className = 'dots-btn';
-    dotsBtn.type = 'button';
-    dotsBtn.setAttribute('aria-label', 'Opciones');
-    dotsBtn.textContent = '⋮';
-
-    const menuDiv = document.createElement('div');
-    menuDiv.className = 'dots-menu';
-    menuDiv.style.zIndex = '100';
-
-    const btnEditar = document.createElement('button');
-    btnEditar.type = 'button';
-    btnEditar.textContent = 'Editar cita';
-    btnEditar.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      menuDiv.classList.remove('open');
-      abrirEditarCita(c.id);
-    });
-    menuDiv.appendChild(btnEditar);
-
-    if (trabajoVinculado) {
-      const btnEditarTrab = document.createElement('button');
-      btnEditarTrab.type = 'button';
-      btnEditarTrab.textContent = 'Editar trabajo';
-      btnEditarTrab.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        menuDiv.classList.remove('open');
-        abrirEditarTrabajo(trabajoVinculado.id);
-      });
-      menuDiv.appendChild(btnEditarTrab);
-    } else {
-      const btnRegTrab = document.createElement('button');
-      btnRegTrab.type = 'button';
-      btnRegTrab.textContent = 'Registrar trabajo';
-      btnRegTrab.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        menuDiv.classList.remove('open');
-        abrirRegistrarTrabajoDesdeCita(c.id);
-      });
-      menuDiv.appendChild(btnRegTrab);
-    }
-
-    if (tieneAlertaCita) {
-      const btnDelAlerta = document.createElement('button');
-      btnDelAlerta.type = 'button';
-      btnDelAlerta.textContent = 'Eliminar notificación';
-      btnDelAlerta.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        menuDiv.classList.remove('open');
-        eliminarNotificacionCita(c.id);
-      });
-      menuDiv.appendChild(btnDelAlerta);
-    }
-
-    let confirmandoBorrado = false;
-    const btnEliminar = document.createElement('button');
-    btnEliminar.type = 'button';
-    btnEliminar.className = 'danger';
-    btnEliminar.textContent = 'Eliminar cita';
-    btnEliminar.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (!confirmandoBorrado) {
-        confirmandoBorrado = true;
-        btnEliminar.textContent = 'Confirmar eliminar';
-        btnEliminar.style.background = '#fee2e2';
-        return;
+      let badgeHtml = '';
+      if (trabajoCargado) {
+        badgeHtml = '<span class="pill pill-sync">Trabajo registrado</span>';
+      } else if (yaInicio) {
+        badgeHtml = `<button class="pill pill-work" style="border:none;cursor:pointer;" type="button" data-action="registrar-trabajo" data-cita-id="${escapeHtml(String(c.id))}">Registro de trabajo (cargar)</button>`;
+      } else {
+        badgeHtml = '<span class="pill pill-service">Cita programada</span>';
       }
-      menuDiv.classList.remove('open');
-      eliminarCita(c.id);
-    });
-    menuDiv.appendChild(btnEliminar);
 
-    dotsBtn.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const wasOpen = menuDiv.classList.contains('open');
-      closeAllMenus();
-      confirmandoBorrado = false;
-      btnEliminar.textContent = 'Eliminar cita';
-      btnEliminar.style.background = '';
-      if (!wasOpen) menuDiv.classList.add('open');
-    });
-
-    menuWrap.appendChild(dotsBtn);
-    menuWrap.appendChild(menuDiv);
-
-    topRow.appendChild(infoDiv);
-    topRow.appendChild(menuWrap);
-    card.appendChild(topRow);
-
-    const badgesDiv = document.createElement('div');
-    badgesDiv.className = 'item-badges';
-    badgesDiv.style.alignItems = 'center';
-
-    if (trabajoCargado) {
-      const statusBadge = document.createElement('span');
-      statusBadge.className = 'pill pill-sync';
-      statusBadge.textContent = 'Trabajo registrado';
-      badgesDiv.appendChild(statusBadge);
-    } else if (yaInicio) {
-      const regBtn = document.createElement('button');
-      regBtn.className = 'pill pill-work';
-      regBtn.style.border = 'none';
-      regBtn.style.cursor = 'pointer';
-      regBtn.type = 'button';
-      regBtn.textContent = 'Registro de trabajo (cargar)';
-      regBtn.addEventListener('click', () => abrirRegistrarTrabajoDesdeCita(c.id));
-      badgesDiv.appendChild(regBtn);
-    } else {
-      const b1 = document.createElement('span');
-      b1.className = 'pill pill-service';
-      b1.textContent = 'Cita programada';
-      badgesDiv.appendChild(b1);
-    }
-
-    card.appendChild(badgesDiv);
-    cont.appendChild(card);
-  });
+      return `<div class="list-item" style="overflow:visible;">
+        <div class="item-top-row">
+          <div>
+            <div class="item-title">${escapeHtml(c.cliente_estancia)} — ${escapeHtml(servicioMostrado)}</div>
+            <div class="item-meta">${escapeHtml(c.hora_inicio)} a ${escapeHtml(c.hora_fin)} ${c.dueno ? `· Dueño/a: ${escapeHtml(c.dueno)}` : ''} ${c.notas ? `· ${escapeHtml(c.notas)}` : ''}</div>
+            ${alertasTxt ? `<div class="item-meta">${escapeHtml(alertasTxt)}</div>` : ''}
+            ${c.alerta_personalizada ? `<div class="item-meta">Alerta personalizada: ${escapeHtml(String(c.alerta_personalizada).replace('T', ' '))}</div>` : ''}
+            ${trabajoVinculado ? registrosHtml : ''}
+            ${seguimientoHtml}
+          </div>
+          <div class="menu-wrap" style="position:relative;z-index:20;">
+            <button class="dots-btn" type="button" aria-label="Opciones">⋮</button>
+            <div class="dots-menu" style="z-index:100;">
+              <button type="button" data-action="editar-cita" data-cita-id="${escapeHtml(String(c.id))}">Editar cita</button>
+              ${trabajoMenuBtn}
+              <button type="button" class="danger" data-action="eliminar-cita" data-cita-id="${escapeHtml(String(c.id))}">Eliminar cita</button>
+            </div>
+          </div>
+        </div>
+        <div class="item-badges" style="align-items:center;">
+          ${badgeHtml}
+        </div>
+      </div>`;
+    })
+    .join('');
 }
 
 function overlaps(inicioA, finA, inicioB, finB) {
@@ -1112,8 +866,7 @@ function abrirNuevaCita() {
   document.getElementById('citaInicio').value = '';
   document.getElementById('citaFin').value = '';
   setCitaServicioValor('GDR (selección de hembras)');
-  const alertaPers = document.getElementById('citaAlertaPersonalizada');
-  if (alertaPers) alertaPers.value = '';
+  document.getElementById('citaAlertaPersonalizada').value = '';
   document.getElementById('citaNotas').value = '';
   document.getElementById('citaError').style.display = 'none';
   document.getElementById('inlineNuevoClienteBox').style.display = 'none';
@@ -1131,8 +884,7 @@ function abrirEditarCita(citaId) {
   document.getElementById('citaInicio').value = c.hora_inicio;
   document.getElementById('citaFin').value = c.hora_fin;
   setCitaServicioValor(c.tipo_trabajo);
-  const alertaPers = document.getElementById('citaAlertaPersonalizada');
-  if (alertaPers) alertaPers.value = c.alerta_personalizada || '';
+  document.getElementById('citaAlertaPersonalizada').value = c.alerta_personalizada || '';
   document.getElementById('citaNotas').value = c.notas || '';
   document.getElementById('citaError').style.display = 'none';
   document.getElementById('inlineNuevoClienteBox').style.display = 'none';
@@ -1146,6 +898,31 @@ function abrirEditarCita(citaId) {
   document.getElementById('modalCita').classList.add('open');
 }
 
+function eliminarCita(citaId) {
+  const targetId = String(citaId || '').trim();
+  if (!targetId) return;
+
+  state.deleted = state.deleted || { citas: [], clientes: [], trabajos: [] };
+  state.deleted.citas = Array.from(
+    new Set([...(state.deleted.citas || []).map((id) => String(id).trim()), targetId])
+  );
+
+  state.citas = (state.citas || []).filter((c) => String(c.id || '').trim() !== targetId);
+
+  state.trabajos = (state.trabajos || []).map((t) =>
+    String(t.cita_id || '').trim() === targetId
+      ? Object.assign({}, t, {
+          cita_id: '',
+          estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
+        })
+      : t
+  );
+
+  closeAllMenus();
+  saveState(true);
+  if (state.isOnline) sincronizarConGoogle();
+}
+
 function handleCitaSubmit(e) {
   e.preventDefault();
   const errBox = document.getElementById('citaError');
@@ -1157,8 +934,7 @@ function handleCitaSubmit(e) {
   const horaFin = document.getElementById('citaFin').value;
   const clienteId = document.getElementById('citaClienteSelect').value;
   const tipoTrabajo = getCitaServicioValor();
-  const alertaPersEl = document.getElementById('citaAlertaPersonalizada');
-  const alertaPersonalizada = alertaPersEl ? alertaPersEl.value : '';
+  const alertaPersonalizada = document.getElementById('citaAlertaPersonalizada').value;
   const notas = document.getElementById('citaNotas').value.trim();
 
   if (!fecha || !horaInicio || !horaFin || !clienteId || !tipoTrabajo) {
@@ -1260,887 +1036,4 @@ function abrirEditarCliente(clienteId) {
   if (!cl) return;
 
   document.getElementById('modalClienteTitulo').textContent = 'Editar cliente';
-  document.getElementById('clienteEditId').value = cl.id;
-  document.getElementById('clienteEstancia').value = cl.nombre_productor_estancia || '';
-  document.getElementById('clienteDueno').value = cl.dueno || '';
-  document.getElementById('clienteTelefono').value = cl.telefono_contacto || '';
-  document.getElementById('clienteUbicacion').value = cl.ubicacion_campo || '';
-  document.getElementById('clienteObjetivo').value = cl.objetivo_productivo || '';
-  document.getElementById('clienteObs').value = cl.observaciones || '';
-  document.getElementById('modalCliente').classList.add('open');
-}
-
-function handleClienteSubmit(e) {
-  e.preventDefault();
-  const editId = document.getElementById('clienteEditId').value;
-  const estancia = document.getElementById('clienteEstancia').value.trim();
-  const dueno = document.getElementById('clienteDueno').value.trim();
-  const soloNumeros = String(document.getElementById('clienteTelefono').value || '').replace(/\D+/g, '');
-  const ubicacion = document.getElementById('clienteUbicacion').value.trim();
-  const objetivo = document.getElementById('clienteObjetivo').value.trim();
-  const obs = document.getElementById('clienteObs').value.trim();
-  if (!estancia) return;
-
-  if (editId) {
-    const idx = state.clientes.findIndex((i) => String(i.id) === String(editId));
-    if (idx !== -1) {
-      state.clientes[idx] = Object.assign({}, state.clientes[idx], {
-        nombre_productor_estancia: estancia,
-        dueno,
-        telefono_contacto: soloNumeros,
-        ubicacion_campo: ubicacion,
-        objetivo_productivo: objetivo,
-        observaciones: obs,
-        estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
-      });
-      state.selectedClientId = editId;
-    }
-  } else {
-    const nuevo = crearClienteObjeto({ estancia, dueno, telefono: soloNumeros, ubicacion, objetivo, obs });
-    state.clientes.push(nuevo);
-    state.selectedClientId = nuevo.id;
-  }
-
-  document.getElementById('modalCliente').classList.remove('open');
-  e.target.reset();
-  saveState(true);
-  if (state.isOnline) sincronizarConGoogle();
-}
-
-function handleGuardarInlineCliente() {
-  const estancia = document.getElementById('inlineEstancia').value.trim();
-  const dueno = document.getElementById('inlineDueno').value.trim();
-  if (!estancia) return;
-
-  const nuevo = crearClienteObjeto({
-    estancia,
-    dueno,
-    telefono: document.getElementById('inlineTelefono').value,
-    ubicacion: document.getElementById('inlineUbicacion').value,
-    objetivo: document.getElementById('inlineObjetivo').value
-  });
-
-  state.clientes.push(nuevo);
-  saveState(false);
-  poblarSelectClientes('citaClienteSelect', nuevo.id);
-
-  document.getElementById('inlineEstancia').value = '';
-  document.getElementById('inlineDueno').value = '';
-  document.getElementById('inlineTelefono').value = '';
-  document.getElementById('inlineUbicacion').value = '';
-  document.getElementById('inlineObjetivo').value = '';
-  document.getElementById('inlineNuevoClienteBox').style.display = 'none';
-
-  renderClientes();
-  if (state.isOnline) sincronizarConGoogle();
-}
-
-function eliminarCliente(clienteId) {
-  const cl = state.clientes.find((i) => String(i.id) === String(clienteId));
-  if (!cl) return;
-  if (!confirm(`¿Estás seguro de que querés eliminar a "${cl.nombre_productor_estancia}"?`)) return;
-
-  state.clientes = state.clientes.filter((i) => String(i.id) !== String(clienteId));
-  state.deleted.clientes = state.deleted.clientes || [];
-  state.deleted.clientes.push(String(clienteId));
-  if (String(state.selectedClientId) === String(clienteId)) state.selectedClientId = null;
-  saveState(true);
-  if (state.isOnline) sincronizarConGoogle();
-}
-
-function renderClientes() {
-  const buscarEl = document.getElementById('buscarClienteInput');
-  const q = (buscarEl ? buscarEl.value : '').toLowerCase().trim();
-  const cont = document.getElementById('listaClientes');
-  if (!cont) return;
-
-  const filtrados = state.clientes.filter((cl) => {
-    if (!q) return true;
-    const estancia = (cl.nombre_productor_estancia || '').toLowerCase();
-    const dueno = (cl.dueno || '').toLowerCase();
-    return estancia.includes(q) || dueno.includes(q);
-  });
-
-  cont.innerHTML = '';
-
-  if (!filtrados.length) {
-    cont.innerHTML = '<p class="item-meta">No se encontraron clientes con ese criterio.</p>';
-  } else {
-    filtrados.forEach((cl) => {
-      const trabajosCount = state.trabajos.filter(
-        (t) => String(t.cliente_id) === String(cl.id) || t.cliente_estancia === cl.nombre_productor_estancia
-      ).length;
-
-      const pendientesCount = state.citas.filter(
-        (c) =>
-          (String(c.cliente_id) === String(cl.id) || c.cliente_estancia === cl.nombre_productor_estancia) &&
-          citaYaInicio(c) &&
-          !state.trabajos.some((t) => String(t.cita_id) === String(c.id))
-      ).length;
-
-      const card = document.createElement('div');
-      card.className = 'list-item client-card';
-      card.addEventListener('click', () => seleccionarCliente(cl.id));
-
-      const topRow = document.createElement('div');
-      topRow.className = 'item-top-row';
-
-      const infoDiv = document.createElement('div');
-      infoDiv.innerHTML = `
-        <div class="item-title">${escapeHtml(cl.nombre_productor_estancia)}</div>
-        <div class="item-meta">Dueño/a: ${escapeHtml(cl.dueno || 'No especificado')} · ${escapeHtml(cl.ubicacion_campo || 'Sin ubicación')}</div>
-      `;
-
-      const rightBox = document.createElement('div');
-      rightBox.style.display = 'flex';
-      rightBox.style.alignItems = 'center';
-      rightBox.style.gap = '6px';
-
-      const btnExp = document.createElement('button');
-      btnExp.className = 'btn btn-outline btn-sm';
-      btnExp.type = 'button';
-      btnExp.textContent = 'Exportar';
-      btnExp.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        exportarClienteIndividualXlsx(cl.id);
-      });
-
-      const menuWrap = document.createElement('div');
-      menuWrap.className = 'menu-wrap';
-
-      const dotsBtn = document.createElement('button');
-      dotsBtn.className = 'dots-btn';
-      dotsBtn.type = 'button';
-      dotsBtn.setAttribute('aria-label', 'Opciones');
-      dotsBtn.textContent = '⋮';
-
-      const menuDiv = document.createElement('div');
-      menuDiv.className = 'dots-menu';
-
-      const btnEdit = document.createElement('button');
-      btnEdit.type = 'button';
-      btnEdit.textContent = 'Editar cliente';
-      btnEdit.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        closeAllMenus();
-        abrirEditarCliente(cl.id);
-      });
-
-      const btnDel = document.createElement('button');
-      btnDel.type = 'button';
-      btnDel.className = 'danger';
-      btnDel.textContent = 'Eliminar cliente';
-      btnDel.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        closeAllMenus();
-        eliminarCliente(cl.id);
-      });
-
-      menuDiv.appendChild(btnEdit);
-      menuDiv.appendChild(btnDel);
-
-      dotsBtn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        const wasOpen = menuDiv.classList.contains('open');
-        closeAllMenus();
-        if (!wasOpen) menuDiv.classList.add('open');
-      });
-
-      menuWrap.appendChild(dotsBtn);
-      menuWrap.appendChild(menuDiv);
-
-      rightBox.appendChild(btnExp);
-      rightBox.appendChild(menuWrap);
-
-      topRow.appendChild(infoDiv);
-      topRow.appendChild(rightBox);
-      card.appendChild(topRow);
-
-      const badges = document.createElement('div');
-      badges.className = 'item-badges';
-      badges.innerHTML = `
-        <span class="pill pill-service">${trabajosCount} trabajo(s)</span>
-        ${pendientesCount > 0 ? `<span class="pill pill-work">${pendientesCount} carga de trabajo pendiente</span>` : ''}
-      `;
-      card.appendChild(badges);
-
-      cont.appendChild(card);
-    });
-  }
-
-  renderPerfilCliente();
-}
-
-function seleccionarCliente(clienteId) {
-  state.selectedClientId = clienteId;
-  renderPerfilCliente();
-  const perfil = document.getElementById('perfilClienteCard');
-  if (perfil) perfil.scrollIntoView({ behavior: 'smooth' });
-}
-
-function eliminarTrabajo(trabajoId) {
-  if (!confirm('¿Estás seguro de que querés eliminar este trabajo registrado?')) return;
-  state.trabajos = state.trabajos.filter((t) => String(t.id) !== String(trabajoId));
-  state.deleted.trabajos = state.deleted.trabajos || [];
-  state.deleted.trabajos.push(String(trabajoId));
-  saveState(true);
-  if (state.isOnline) sincronizarConGoogle();
-}
-
-function renderPerfilCliente() {
-  const card = document.getElementById('perfilClienteCard');
-  if (!card) return;
-
-  const cl = state.clientes.find((item) => String(item.id) === String(state.selectedClientId));
-  if (!cl) {
-    card.style.display = 'none';
-    return;
-  }
-
-  card.style.display = 'block';
-  card.innerHTML = '';
-
-  const trabajosCliente = state.trabajos.filter(
-    (t) => String(t.cliente_id) === String(cl.id) || t.cliente_estancia === cl.nombre_productor_estancia
-  );
-
-  const citasPendientesTrabajo = state.citas.filter(
-    (c) =>
-      (String(c.cliente_id) === String(cl.id) || c.cliente_estancia === cl.nombre_productor_estancia) &&
-      citaYaInicio(c) &&
-      !state.trabajos.some((t) => String(t.cita_id) === String(c.id))
-  );
-
-  const header = document.createElement('div');
-  header.className = 'section-header';
-  header.innerHTML = `
-    <div>
-      <h3 class="section-title">${escapeHtml(cl.nombre_productor_estancia)}</h3>
-      <div class="item-meta">Dueño/a: ${escapeHtml(cl.dueno || 'No especificado')} · Tel: ${escapeHtml(cl.telefono_contacto || 'N/D')} · Campo: ${escapeHtml(cl.ubicacion_campo || 'N/D')}</div>
-    </div>
-  `;
-
-  const actions = document.createElement('div');
-  actions.style.display = 'flex';
-  actions.style.gap = '6px';
-  actions.style.flexWrap = 'wrap';
-
-  const btnReg = document.createElement('button');
-  btnReg.className = 'btn btn-coral btn-sm';
-  btnReg.type = 'button';
-  btnReg.textContent = '+ Registrar trabajo';
-  btnReg.addEventListener('click', () => abrirRegistrarTrabajoParaCliente(cl.id));
-
-  const btnExpCl = document.createElement('button');
-  btnExpCl.className = 'btn btn-outline btn-sm';
-  btnExpCl.type = 'button';
-  btnExpCl.textContent = 'Exportar';
-  btnExpCl.addEventListener('click', () => exportarClienteIndividualXlsx(cl.id));
-
-  actions.appendChild(btnReg);
-  actions.appendChild(btnExpCl);
-  header.appendChild(actions);
-  card.appendChild(header);
-
-  if (citasPendientesTrabajo.length) {
-    const pendBox = document.createElement('div');
-    pendBox.className = 'alert-box';
-    pendBox.style.display = 'block';
-    pendBox.innerHTML = '<strong>Carga de trabajo pendiente:</strong>';
-
-    citasPendientesTrabajo.forEach((cp) => {
-      const row = document.createElement('div');
-      row.style.marginTop = '6px';
-      row.style.display = 'flex';
-      row.style.justifyContent = 'space-between';
-      row.style.alignItems = 'center';
-      row.style.gap = '8px';
-      row.style.flexWrap = 'wrap';
-
-      const txt = document.createElement('span');
-      txt.textContent = `${cp.fecha} (${cp.hora_inicio}) — ${cp.tipo_trabajo}`;
-
-      const btnLoad = document.createElement('button');
-      btnLoad.className = 'pill pill-work';
-      btnLoad.style.border = 'none';
-      btnLoad.style.cursor = 'pointer';
-      btnLoad.type = 'button';
-      btnLoad.textContent = 'Registro de trabajo (cargar)';
-      btnLoad.addEventListener('click', () => abrirRegistrarTrabajoDesdeCita(cp.id));
-
-      row.appendChild(txt);
-      row.appendChild(btnLoad);
-      pendBox.appendChild(row);
-    });
-
-    card.appendChild(pendBox);
-  }
-
-  const seguimientosCliente = trabajosCliente.filter((t) => Boolean(t.recordatorio_seguimiento));
-  if (seguimientosCliente.length) {
-    const segBox = document.createElement('div');
-    segBox.style.marginTop = '8px';
-    segBox.style.marginBottom = '8px';
-    segBox.innerHTML = '<h4 class="section-title" style="font-size:0.92rem; margin-bottom:6px;">Seguimientos programados</h4>';
-
-    seguimientosCliente.forEach((t) => {
-      const item = document.createElement('div');
-      item.className = 'list-item';
-      item.style.borderLeft = '4px solid #2563eb';
-
-      const row = document.createElement('div');
-      row.className = 'item-top-row';
-      row.style.alignItems = 'center';
-      row.style.gap = '8px';
-
-      const info = document.createElement('div');
-      info.innerHTML = `
-        <div class="item-title">Seguimiento de ${escapeHtml(t.tipo_trabajo)} con ${escapeHtml(t.cliente_estancia)}</div>
-        <div class="item-meta">Fecha/hora: ${escapeHtml(formatSeguimientoFechaHora(t.recordatorio_seguimiento))}</div>
-      `;
-
-      const btnDelSeg = document.createElement('button');
-      btnDelSeg.type = 'button';
-      btnDelSeg.className = 'btn btn-outline btn-sm';
-      btnDelSeg.style.color = '#dc2626';
-      btnDelSeg.style.borderColor = '#fca5a5';
-      btnDelSeg.textContent = 'Eliminar notificación';
-      btnDelSeg.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        eliminarNotificacionSeguimiento(t.id);
-      });
-
-      row.appendChild(info);
-      row.appendChild(btnDelSeg);
-      item.appendChild(row);
-      segBox.appendChild(item);
-    });
-
-    card.appendChild(segBox);
-  }
-
-  const subTitle = document.createElement('h4');
-  subTitle.className = 'section-title';
-  subTitle.style.fontSize = '0.92rem';
-  subTitle.style.marginTop = '8px';
-  subTitle.style.marginBottom = '8px';
-  subTitle.textContent = 'Trabajos realizados';
-  card.appendChild(subTitle);
-
-  if (!trabajosCliente.length) {
-    const empty = document.createElement('p');
-    empty.className = 'item-meta';
-    empty.textContent = 'Todavía no hay trabajos registrados para este cliente.';
-    card.appendChild(empty);
-  } else {
-    trabajosCliente.forEach((t) => {
-      const item = document.createElement('div');
-      item.className = 'list-item';
-
-      const top = document.createElement('div');
-      top.className = 'item-top-row';
-
-      const info = document.createElement('div');
-      info.innerHTML = `
-        <div class="item-title">${escapeHtml(t.tipo_trabajo)} — ${escapeHtml(t.fecha)}</div>
-        ${renderListadoRegistrosHtml(t.hallazgos_detalles)}
-        ${t.insumos ? `<div class="item-meta" style="margin-top:4px;">Insumos: ${escapeHtml(t.insumos)}</div>` : ''}
-        ${t.recordatorio_seguimiento ? `<div class="item-meta" style="color:#1d4ed8; font-weight:600;">Seguimiento de ${escapeHtml(t.tipo_trabajo)} con ${escapeHtml(t.cliente_estancia)} (${escapeHtml(formatSeguimientoFechaHora(t.recordatorio_seguimiento))})</div>` : ''}
-      `;
-
-      const rightControls = document.createElement('div');
-      rightControls.style.display = 'flex';
-      rightControls.style.alignItems = 'center';
-      rightControls.style.gap = '6px';
-
-      const btnExpT = document.createElement('button');
-      btnExpT.className = 'btn btn-outline btn-sm';
-      btnExpT.type = 'button';
-      btnExpT.textContent = 'Exportar';
-      btnExpT.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        exportarTrabajoIndividualXlsx(t.id);
-      });
-
-      const menuWrap = document.createElement('div');
-      menuWrap.className = 'menu-wrap';
-
-      const dotsBtn = document.createElement('button');
-      dotsBtn.className = 'dots-btn';
-      dotsBtn.type = 'button';
-      dotsBtn.setAttribute('aria-label', 'Opciones');
-      dotsBtn.textContent = '⋮';
-
-      const menuDiv = document.createElement('div');
-      menuDiv.className = 'dots-menu';
-
-      const btnEditT = document.createElement('button');
-      btnEditT.type = 'button';
-      btnEditT.textContent = 'Editar trabajo';
-      btnEditT.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        closeAllMenus();
-        abrirEditarTrabajo(t.id);
-      });
-
-      const btnDelT = document.createElement('button');
-      btnDelT.type = 'button';
-      btnDelT.className = 'danger';
-      btnDelT.textContent = 'Eliminar trabajo';
-      btnDelT.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        closeAllMenus();
-        eliminarTrabajo(t.id);
-      });
-
-      menuDiv.appendChild(btnEditT);
-      menuDiv.appendChild(btnDelT);
-
-      dotsBtn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        const wasOpen = menuDiv.classList.contains('open');
-        closeAllMenus();
-        if (!wasOpen) menuDiv.classList.add('open');
-      });
-
-      menuWrap.appendChild(dotsBtn);
-      menuWrap.appendChild(menuDiv);
-
-      rightControls.appendChild(btnExpT);
-      rightControls.appendChild(menuWrap);
-
-      top.appendChild(info);
-      top.appendChild(rightControls);
-      item.appendChild(top);
-      card.appendChild(item);
-    });
-  }
-}
-
-function ensureHistorialModalBox() {
-  const hallazgosInp = document.getElementById('trabajoHallazgos');
-  if (!hallazgosInp || !hallazgosInp.parentNode) return null;
-
-  let box = document.getElementById('trabajoHistorialPreviewBox');
-  if (!box) {
-    box = document.createElement('div');
-    box.id = 'trabajoHistorialPreviewBox';
-    box.style.marginBottom = '8px';
-    box.style.padding = '8px 10px';
-    box.style.borderRadius = '8px';
-    box.style.background = '#f8fafc';
-    box.style.border = '1px solid #e2e8f0';
-    box.style.display = 'none';
-    hallazgosInp.parentNode.insertBefore(box, hallazgosInp);
-  }
-  return box;
-}
-
-function renderCamposDinamicos() {
-  const tipo = getTrabajoTipoValor() || 'Trabajo';
-  const box = document.getElementById('camposDinamicosTrabajo');
-  if (!box) return;
-  const campos = CAMPOS_POR_SERVICIO[tipo] || ['Detalle del trabajo realizado', 'Cantidad / Animales involucrados', 'Observaciones / Resultados'];
-  box.innerHTML = `
-    <div class="dynamic-title">Detalle específico: ${escapeHtml(tipo)}</div>
-    <div class="form-row">
-      ${campos
-        .map(
-          (lbl, idx) => `<div class="field" style="margin-bottom:4px;">
-            <label for="dyn_${idx}">${escapeHtml(lbl)}</label>
-            <input id="dyn_${idx}" class="input dyn-input" data-label="${escapeHtml(lbl)}" type="text" value="" />
-          </div>`
-        )
-        .join('')}
-    </div>
-  `;
-}
-
-function limpiarCamposDinamicos() {
-  document.querySelectorAll('.dyn-input').forEach((inp) => {
-    inp.value = '';
-  });
-}
-
-function resolverClienteIdParaCita(cita) {
-  if (cita.cliente_id && state.clientes.some((cl) => String(cl.id) === String(cita.cliente_id))) {
-    return String(cita.cliente_id);
-  }
-  const porNombre = state.clientes.find(
-    (cl) => (cl.nombre_productor_estancia || '').trim() === (cita.cliente_estancia || '').trim()
-  );
-  return porNombre ? String(porNombre.id) : String(cita.cliente_id || '');
-}
-
-function abrirRegistrarTrabajoDesdeCita(citaId) {
-  solicitarPermisoNotificacion();
-  const cita = state.citas.find((c) => String(c.id) === String(citaId));
-  if (!cita) return;
-
-  const clienteResuelto = resolverClienteIdParaCita(cita);
-  const fechaCita = normalizeDateStr(cita.fecha) || state.selectedDate || getTodayStr();
-  const servicioCita = cita.tipo_trabajo || 'GDR (selección de hembras)';
-
-  const histBox = ensureHistorialModalBox();
-  if (histBox) {
-    histBox.innerHTML = '';
-    histBox.style.display = 'none';
-  }
-
-  document.getElementById('trabajoError').style.display = 'none';
-  document.getElementById('modalTrabajoTitulo').textContent = 'Registro de trabajo (1er registro)';
-  document.getElementById('trabajoEditId').value = '';
-  document.getElementById('trabajoCitaId').value = String(cita.id);
-  document.getElementById('trabajoClienteId').value = clienteResuelto;
-  document.getElementById('trabajoFecha').value = fechaCita;
-  document.getElementById('trabajoHallazgos').value = '';
-  document.getElementById('trabajoHallazgos').placeholder = 'Observaciones adicionales del 1er registro (opcional)';
-  document.getElementById('trabajoInsumos').value = '';
-  const recInp = document.getElementById('trabajoRecordatorioFutura');
-  if (recInp) recInp.value = '';
-
-  poblarSelectClientes('trabajoClienteSelect', clienteResuelto);
-  setTrabajoTipoValor(servicioCita);
-  limpiarCamposDinamicos();
-  document.getElementById('modalTrabajo').classList.add('open');
-}
-
-function abrirRegistrarTrabajoParaCliente(clienteId) {
-  solicitarPermisoNotificacion();
-  const fechaBase = state.selectedDate || getTodayStr();
-
-  const histBox = ensureHistorialModalBox();
-  if (histBox) {
-    histBox.innerHTML = '';
-    histBox.style.display = 'none';
-  }
-
-  document.getElementById('trabajoError').style.display = 'none';
-  document.getElementById('modalTrabajoTitulo').textContent = 'Registro de trabajo (1er registro)';
-  document.getElementById('trabajoEditId').value = '';
-  document.getElementById('trabajoCitaId').value = '';
-  document.getElementById('trabajoClienteId').value = String(clienteId);
-  document.getElementById('trabajoFecha').value = fechaBase;
-  document.getElementById('trabajoHallazgos').value = '';
-  document.getElementById('trabajoHallazgos').placeholder = 'Observaciones adicionales del 1er registro (opcional)';
-  document.getElementById('trabajoInsumos').value = '';
-  const recInp = document.getElementById('trabajoRecordatorioFutura');
-  if (recInp) recInp.value = '';
-
-  poblarSelectClientes('trabajoClienteSelect', clienteId);
-  setTrabajoTipoValor('GDR (selección de hembras)');
-  limpiarCamposDinamicos();
-  document.getElementById('modalTrabajo').classList.add('open');
-}
-
-function abrirEditarTrabajo(trabajoId) {
-  solicitarPermisoNotificacion();
-  const t = state.trabajos.find((item) => String(item.id) === String(trabajoId));
-  if (!t) return;
-
-  const citaAsociada = t.cita_id
-    ? state.citas.find((c) => String(c.id) === String(t.cita_id))
-    : null;
-
-  const clienteResuelto =
-    (t.cliente_id && state.clientes.some((cl) => String(cl.id) === String(t.cliente_id))
-      ? String(t.cliente_id)
-      : '') ||
-    (citaAsociada ? resolverClienteIdParaCita(citaAsociada) : '') ||
-    (() => {
-      const clPorNombre = state.clientes.find(
-        (cl) => (cl.nombre_productor_estancia || '').trim() === (t.cliente_estancia || '').trim()
-      );
-      return clPorNombre ? String(clPorNombre.id) : String(t.cliente_id || '');
-    })();
-
-  const fechaResuelta =
-    normalizeDateStr(t.fecha) ||
-    (citaAsociada ? normalizeDateStr(citaAsociada.fecha) : '') ||
-    getTodayStr();
-
-  const servicioResuelto =
-    t.tipo_trabajo ||
-    (citaAsociada ? citaAsociada.tipo_trabajo : '') ||
-    'GDR (selección de hembras)';
-
-  const registrosExistentes = parsearRegistrosHistorial(t.hallazgos_detalles);
-  const proximoTitulo = formatRegistroTitulo(registrosExistentes.length + 1);
-
-  const histBox = ensureHistorialModalBox();
-  if (histBox) {
-    if (registrosExistentes.length > 0) {
-      histBox.innerHTML = `
-        <div class="item-meta" style="font-weight:700; color:#334155; margin-bottom:4px;">Registros guardados:</div>
-        ${renderListadoRegistrosHtml(t.hallazgos_detalles)}
-      `;
-      histBox.style.display = 'block';
-    } else {
-      histBox.innerHTML = '';
-      histBox.style.display = 'none';
-    }
-  }
-
-  document.getElementById('trabajoError').style.display = 'none';
-  document.getElementById('modalTrabajoTitulo').textContent = `Editar trabajo — Agregar ${proximoTitulo}`;
-  document.getElementById('trabajoEditId').value = String(t.id);
-  document.getElementById('trabajoCitaId').value = String(t.cita_id || (citaAsociada ? citaAsociada.id : ''));
-  document.getElementById('trabajoClienteId').value = clienteResuelto;
-  document.getElementById('trabajoFecha').value = fechaResuelta;
-  document.getElementById('trabajoHallazgos').value = '';
-  document.getElementById('trabajoHallazgos').placeholder = `Detalle para ${proximoTitulo} (opcional)`;
-  document.getElementById('trabajoInsumos').value = t.insumos || '';
-  const recInp = document.getElementById('trabajoRecordatorioFutura');
-  if (recInp) recInp.value = t.recordatorio_seguimiento || '';
-
-  poblarSelectClientes('trabajoClienteSelect', clienteResuelto);
-  setTrabajoTipoValor(servicioResuelto);
-  limpiarCamposDinamicos();
-  document.getElementById('modalTrabajo').classList.add('open');
-}
-
-function handleTrabajoSubmit(e) {
-  e.preventDefault();
-  const errBox = document.getElementById('trabajoError');
-  errBox.style.display = 'none';
-
-  const editId = document.getElementById('trabajoEditId').value;
-  const citaId = document.getElementById('trabajoCitaId').value;
-  const fecha = normalizeDateStr(document.getElementById('trabajoFecha').value);
-  const clienteId = document.getElementById('trabajoClienteSelect').value;
-  const tipo = getTrabajoTipoValor();
-
-  if (!fecha || !clienteId || !tipo) {
-    errBox.textContent = 'Completá fecha, cliente y tipo de trabajo (o escribí el tipo manual).';
-    errBox.style.display = 'block';
-    return;
-  }
-
-  const cl = state.clientes.find((item) => String(item.id) === String(clienteId));
-  const citaIdx = citaId ? state.citas.findIndex((c) => String(c.id) === String(citaId)) : -1;
-  const citaObj = citaIdx !== -1 ? state.citas[citaIdx] : null;
-
-  const camposExtras = Array.from(document.querySelectorAll('.dyn-input'))
-    .map((inp) => {
-      const val = limpiarTextoLinea(inp.value);
-      return val ? `${limpiarTextoLinea(inp.dataset.label)}: ${val}` : '';
-    })
-    .filter(Boolean);
-
-  const generalLimpio = limpiarTextoLinea(document.getElementById('trabajoHallazgos').value);
-  const camposNuevoRegistro = generalLimpio
-    ? [...camposExtras, `Observaciones: ${generalLimpio}`]
-    : camposExtras;
-
-  const recEl = document.getElementById('trabajoRecordatorioFutura');
-  const recordatorioSeguimiento = recEl ? recEl.value : '';
-  const insumos = document.getElementById('trabajoInsumos').value.trim();
-
-  if (editId) {
-    const idx = state.trabajos.findIndex((item) => String(item.id) === String(editId));
-    if (idx !== -1) {
-      const previo = state.trabajos[idx];
-      const registrosPrevios = parsearRegistrosHistorial(previo.hallazgos_detalles);
-
-      if (camposNuevoRegistro.length > 0) {
-        registrosPrevios.push({
-          numero: registrosPrevios.length + 1,
-          titulo: formatRegistroTitulo(registrosPrevios.length + 1),
-          campos: camposNuevoRegistro
-        });
-      }
-
-      const hallazgosActualizados = serializarRegistrosHistorial(registrosPrevios);
-
-      state.trabajos[idx] = Object.assign({}, previo, {
-        cita_id: citaId || previo.cita_id || '',
-        fecha,
-        cliente_id: clienteId,
-        cliente_estancia: cl
-          ? cl.nombre_productor_estancia
-          : (citaObj ? citaObj.cliente_estancia : previo.cliente_estancia),
-        dueno: cl ? cl.dueno || '' : (citaObj ? citaObj.dueno || '' : previo.dueno || ''),
-        tipo_trabajo: tipo,
-        hallazgos_detalles: hallazgosActualizados,
-        insumos,
-        recordatorio_seguimiento: recordatorioSeguimiento,
-        estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
-      });
-    }
-  } else {
-    const registrosIniciales = [
-      {
-        numero: 1,
-        titulo: formatRegistroTitulo(1),
-        campos: camposNuevoRegistro.length > 0 ? camposNuevoRegistro : ['Sin observaciones']
-      }
-    ];
-
-    state.trabajos.push({
-      id: `trab_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-      cita_id: citaId || '',
-      fecha,
-      cliente_id: clienteId,
-      cliente_estancia: cl ? cl.nombre_productor_estancia : (citaObj ? citaObj.cliente_estancia : ''),
-      dueno: cl ? cl.dueno || '' : (citaObj ? citaObj.dueno || '' : ''),
-      tipo_trabajo: tipo,
-      hallazgos_detalles: serializarRegistrosHistorial(registrosIniciales),
-      insumos,
-      recordatorio_seguimiento: recordatorioSeguimiento,
-      estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
-    });
-  }
-
-  if (citaIdx !== -1) {
-    state.citas[citaIdx] = Object.assign({}, state.citas[citaIdx], {
-      tipo_trabajo: tipo,
-      estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
-    });
-    if (state.citas[citaIdx].fecha) {
-      state.selectedDate = state.citas[citaIdx].fecha;
-    }
-  }
-
-  state.selectedClientId = clienteId;
-  document.getElementById('modalTrabajo').classList.remove('open');
-  limpiarCamposDinamicos();
-  document.getElementById('trabajoEditId').value = '';
-  document.getElementById('trabajoCitaId').value = '';
-  document.getElementById('trabajoHallazgos').value = '';
-  document.getElementById('trabajoInsumos').value = '';
-  if (recEl) recEl.value = '';
-  document.getElementById('trabajoTipoManual').value = '';
-  saveState(true);
-  if (state.isOnline) sincronizarConGoogle();
-}
-
-function writeXlsx(filename, sheetsData) {
-  if (typeof XLSX === 'undefined') {
-    alert('No se pudo cargar la librería de exportación.');
-    return;
-  }
-  const wb = XLSX.utils.book_new();
-  Object.entries(sheetsData).forEach(([sheetName, rows]) => {
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
-  });
-  XLSX.writeFile(wb, filename);
-}
-
-function exportarCitasXlsx() {
-  const rows = [
-    ['Fecha', 'Hora Inicio', 'Hora Fin', 'Estancia', 'Dueño/a', 'Servicio', 'Alertas (hs)', 'Alerta Personalizada', 'Notas'],
-    ...state.citas.map((c) => [
-      c.fecha,
-      c.hora_inicio,
-      c.hora_fin,
-      c.cliente_estancia,
-      c.dueno || '',
-      c.tipo_trabajo,
-      Array.isArray(c.alertas_horas) ? c.alertas_horas.join(', ') : '',
-      c.alerta_personalizada || '',
-      c.notas || ''
-    ])
-  ];
-  writeXlsx('Dogsultorias_EGW_Citas.xlsx', { Citas: rows });
-}
-
-function exportarClientesXlsx() {
-  const rows = [
-    ['Estancia / Productor', 'Dueño/a', 'Teléfono', 'Ubicación', 'Objetivo Productivo', 'Observaciones'],
-    ...state.clientes.map((cl) => [
-      cl.nombre_productor_estancia,
-      cl.dueno || '',
-      cl.telefono_contacto || '',
-      cl.ubicacion_campo || '',
-      cl.objetivo_productivo || '',
-      cl.observaciones || ''
-    ])
-  ];
-  writeXlsx('Dogsultorias_EGW_Clientes.xlsx', { Clientes: rows });
-}
-
-function exportarTrabajosXlsx() {
-  const rows = [
-    ['Fecha', 'Estancia', 'Dueño/a', 'Tipo de Trabajo', 'Hallazgos / Detalles', 'Insumos', 'Recordatorio Futuro'],
-    ...state.trabajos.map((t) => [
-      t.fecha,
-      t.cliente_estancia,
-      t.dueno || '',
-      t.tipo_trabajo,
-      t.hallazgos_detalles || '',
-      t.insumos || '',
-      t.recordatorio_seguimiento || ''
-    ])
-  ];
-  writeXlsx('Dogsultorias_EGW_Trabajos.xlsx', { Trabajos: rows });
-}
-
-function exportarClienteIndividualXlsx(clienteId) {
-  const cl = state.clientes.find((item) => String(item.id) === String(clienteId));
-  if (!cl) return;
-
-  const trabajosCl = state.trabajos.filter(
-    (t) => String(t.cliente_id) === String(cl.id) || t.cliente_estancia === cl.nombre_productor_estancia
-  );
-
-  const fichaRows = [
-    ['Campo', 'Valor'],
-    ['Estancia / Productor', cl.nombre_productor_estancia],
-    ['Dueño/a', cl.dueno || ''],
-    ['Teléfono', cl.telefono_contacto || ''],
-    ['Ubicación / Campo', cl.ubicacion_campo || ''],
-    ['Objetivo productivo', cl.objetivo_productivo || ''],
-    ['Observaciones', cl.observaciones || '']
-  ];
-
-  const trabajosRows = [
-    ['Fecha', 'Tipo de Trabajo', 'Hallazgos / Detalles', 'Insumos', 'Recordatorio Futuro'],
-    ...trabajosCl.map((t) => [
-      t.fecha,
-      t.tipo_trabajo,
-      t.hallazgos_detalles || '',
-      t.insumos || '',
-      t.recordatorio_seguimiento || ''
-    ])
-  ];
-
-  const safeName = (cl.nombre_productor_estancia || 'Cliente').replace(/[^a-zA-Z0-9_-]/g, '_');
-  writeXlsx(`Cliente_${safeName}.xlsx`, {
-    Ficha: fichaRows,
-    Trabajos: trabajosRows
-  });
-}
-
-function exportarTrabajoIndividualXlsx(trabajoId) {
-  const t = state.trabajos.find((item) => String(item.id) === String(trabajoId));
-  if (!t) return;
-
-  const rows = [
-    ['Fecha', 'Estancia', 'Dueño/a', 'Tipo de Trabajo', 'Hallazgos / Detalles', 'Insumos', 'Recordatorio Futuro'],
-    [
-      t.fecha,
-      t.cliente_estancia,
-      t.dueno || '',
-      t.tipo_trabajo,
-      t.hallazgos_detalles || '',
-      t.insumos || '',
-      t.recordatorio_seguimiento || ''
-    ]
-  ];
-
-  const safeClient = (t.cliente_estancia || 'Registro').replace(/[^a-zA-Z0-9_-]/g, '_');
-  writeXlsx(`Trabajo_${t.fecha}_${safeClient}.xlsx`, { Trabajo: rows });
-}
-
-function renderAll() {
-  renderInicio();
-  renderClientes();
-  updateConnectionBadge();
-}
-
-function initNavigation() {
-  const buttons = document.querySelectorAll('.nav-item');
-  const views = document.querySelectorAll('.view-panel');
-  const fab = document.getElementById('fab
+  document.getElementById('clienteEdit
