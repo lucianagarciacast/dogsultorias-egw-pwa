@@ -1,7 +1,8 @@
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
-  STORAGE_KEY: 'dogsultorias_egw_v22_state',
+  STORAGE_KEY: 'dogsultorias_egw_v23_state',
   PREVIOUS_STORAGE_KEYS: [
+    'dogsultorias_egw_v22_state',
     'dogsultorias_egw_v21_state',
     'dogsultorias_egw_v20_state',
     'dogsultorias_egw_v19_state',
@@ -741,6 +742,57 @@ function buildExpandedCalendar() {
   });
 }
 
+function eliminarNotificacionSeguimiento(trabajoId) {
+  const targetId = String(trabajoId || '').trim();
+  if (!targetId) return;
+  const idx = (state.trabajos || []).findIndex((t) => String(t.id || '').trim() === targetId);
+  if (idx === -1) return;
+
+  const oldVal = state.trabajos[idx].recordatorio_seguimiento || '';
+  state.trabajos[idx] = Object.assign({}, state.trabajos[idx], {
+    recordatorio_seguimiento: '',
+    estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
+  });
+
+  if (oldVal) {
+    delete state.sentAlerts[`seg_${targetId}_${oldVal}`];
+  }
+
+  saveState(true);
+  if (state.isOnline && typeof sincronizarConGoogle === 'function') {
+    sincronizarConGoogle();
+  }
+}
+
+function eliminarNotificacionCita(citaId) {
+  const targetId = String(citaId || '').trim();
+  if (!targetId) return;
+  const idx = (state.citas || []).findIndex((c) => String(c.id || '').trim() === targetId);
+  if (idx === -1) return;
+
+  const cita = state.citas[idx];
+  const oldCustom = cita.alerta_personalizada || '';
+  const oldHoras = Array.isArray(cita.alertas_horas) ? cita.alertas_horas : [];
+
+  state.citas[idx] = Object.assign({}, cita, {
+    alerta_personalizada: '',
+    alertas_horas: [],
+    estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
+  });
+
+  if (oldCustom) {
+    delete state.sentAlerts[`custom_${targetId}_${oldCustom}`];
+  }
+  oldHoras.forEach((h) => {
+    delete state.sentAlerts[`pre_${targetId}_${h}`];
+  });
+
+  saveState(true);
+  if (state.isOnline && typeof sincronizarConGoogle === 'function') {
+    sincronizarConGoogle();
+  }
+}
+
 function ensureSeguimientosDiaBox() {
   const listaCitas = document.getElementById('listaCitasDia');
   if (!listaCitas || !listaCitas.parentNode) return null;
@@ -759,7 +811,7 @@ function renderSeguimientosDia() {
   const box = ensureSeguimientosDiaBox();
   if (!box) return;
 
-  const seguimientosDia = state.trabajos.filter(
+  const seguimientosDia = (state.trabajos || []).filter(
     (t) => t.recordatorio_seguimiento && getSeguimientoDateStr(t.recordatorio_seguimiento) === state.selectedDate
   );
 
@@ -770,19 +822,41 @@ function renderSeguimientosDia() {
   }
 
   box.style.display = 'block';
-  box.innerHTML = `
-    <h4 class="section-title" style="font-size:0.92rem; margin-bottom:8px;">Seguimientos programados</h4>
-    ${seguimientosDia
-      .map(
-        (t) => `
-          <div class="list-item" style="border-left:4px solid #2563eb;">
-            <div class="item-title">Seguimiento de ${escapeHtml(t.tipo_trabajo)} con ${escapeHtml(t.cliente_estancia)}</div>
-            <div class="item-meta">Fecha/hora: ${escapeHtml(formatSeguimientoFechaHora(t.recordatorio_seguimiento))} · Trabajo del ${escapeHtml(t.fecha)}</div>
-          </div>
-        `
-      )
-      .join('')}
-  `;
+  box.innerHTML = '<h4 class="section-title" style="font-size:0.92rem; margin-bottom:8px;">Seguimientos programados</h4>';
+
+  seguimientosDia.forEach((t) => {
+    const item = document.createElement('div');
+    item.className = 'list-item';
+    item.style.borderLeft = '4px solid #2563eb';
+
+    const row = document.createElement('div');
+    row.className = 'item-top-row';
+    row.style.alignItems = 'center';
+    row.style.gap = '8px';
+
+    const info = document.createElement('div');
+    info.innerHTML = `
+      <div class="item-title">Seguimiento de ${escapeHtml(t.tipo_trabajo)} con ${escapeHtml(t.cliente_estancia)}</div>
+      <div class="item-meta">Fecha/hora: ${escapeHtml(formatSeguimientoFechaHora(t.recordatorio_seguimiento))} · Trabajo del ${escapeHtml(t.fecha)}</div>
+    `;
+
+    const btnDelNotif = document.createElement('button');
+    btnDelNotif.type = 'button';
+    btnDelNotif.className = 'btn btn-outline btn-sm';
+    btnDelNotif.style.color = '#dc2626';
+    btnDelNotif.style.borderColor = '#fca5a5';
+    btnDelNotif.textContent = 'Eliminar notificación';
+    btnDelNotif.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      eliminarNotificacionSeguimiento(t.id);
+    });
+
+    row.appendChild(info);
+    row.appendChild(btnDelNotif);
+    item.appendChild(row);
+    box.appendChild(item);
+  });
 }
 
 function renderInicio() {
@@ -854,6 +928,7 @@ function renderCitasDia() {
     const alertasTxt = Array.isArray(c.alertas_horas) && c.alertas_horas.length
       ? `Alertas: ${c.alertas_horas.join('h, ')}h`
       : '';
+    const tieneAlertaCita = Boolean(c.alerta_personalizada) || (Array.isArray(c.alertas_horas) && c.alertas_horas.length > 0);
 
     const registrosHtml = trabajoVinculado
       ? renderListadoRegistrosHtml(trabajoVinculado.hallazgos_detalles)
@@ -928,6 +1003,19 @@ function renderCitasDia() {
         abrirRegistrarTrabajoDesdeCita(c.id);
       });
       menuDiv.appendChild(btnRegTrab);
+    }
+
+    if (tieneAlertaCita) {
+      const btnDelAlerta = document.createElement('button');
+      btnDelAlerta.type = 'button';
+      btnDelAlerta.textContent = 'Eliminar notificación';
+      btnDelAlerta.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        menuDiv.classList.remove('open');
+        eliminarNotificacionCita(c.id);
+      });
+      menuDiv.appendChild(btnDelAlerta);
     }
 
     let confirmandoBorrado = false;
@@ -1493,19 +1581,42 @@ function renderPerfilCliente() {
     const segBox = document.createElement('div');
     segBox.style.marginTop = '8px';
     segBox.style.marginBottom = '8px';
-    segBox.innerHTML = `
-      <h4 class="section-title" style="font-size:0.92rem; margin-bottom:6px;">Seguimientos programados</h4>
-      ${seguimientosCliente
-        .map(
-          (t) => `
-            <div class="list-item" style="border-left:4px solid #2563eb;">
-              <div class="item-title">Seguimiento de ${escapeHtml(t.tipo_trabajo)} con ${escapeHtml(t.cliente_estancia)}</div>
-              <div class="item-meta">Fecha/hora: ${escapeHtml(formatSeguimientoFechaHora(t.recordatorio_seguimiento))}</div>
-            </div>
-          `
-        )
-        .join('')}
-    `;
+    segBox.innerHTML = '<h4 class="section-title" style="font-size:0.92rem; margin-bottom:6px;">Seguimientos programados</h4>';
+
+    seguimientosCliente.forEach((t) => {
+      const item = document.createElement('div');
+      item.className = 'list-item';
+      item.style.borderLeft = '4px solid #2563eb';
+
+      const row = document.createElement('div');
+      row.className = 'item-top-row';
+      row.style.alignItems = 'center';
+      row.style.gap = '8px';
+
+      const info = document.createElement('div');
+      info.innerHTML = `
+        <div class="item-title">Seguimiento de ${escapeHtml(t.tipo_trabajo)} con ${escapeHtml(t.cliente_estancia)}</div>
+        <div class="item-meta">Fecha/hora: ${escapeHtml(formatSeguimientoFechaHora(t.recordatorio_seguimiento))}</div>
+      `;
+
+      const btnDelSeg = document.createElement('button');
+      btnDelSeg.type = 'button';
+      btnDelSeg.className = 'btn btn-outline btn-sm';
+      btnDelSeg.style.color = '#dc2626';
+      btnDelSeg.style.borderColor = '#fca5a5';
+      btnDelSeg.textContent = 'Eliminar notificación';
+      btnDelSeg.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        eliminarNotificacionSeguimiento(t.id);
+      });
+
+      row.appendChild(info);
+      row.appendChild(btnDelSeg);
+      item.appendChild(row);
+      segBox.appendChild(item);
+    });
+
     card.appendChild(segBox);
   }
 
@@ -2032,145 +2143,4 @@ function renderAll() {
 function initNavigation() {
   const buttons = document.querySelectorAll('.nav-item');
   const views = document.querySelectorAll('.view-panel');
-  const fab = document.getElementById('fabNuevaCita');
-
-  buttons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = btn.getAttribute('data-target');
-      buttons.forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      views.forEach((v) => v.classList.toggle('active', v.id === target));
-      if (fab) fab.style.display = target === 'view-inicio' ? 'flex' : 'none';
-    });
-  });
-}
-
-function bindSafe(id, eventName, handler) {
-  const el = document.getElementById(id);
-  if (el) el.addEventListener(eventName, handler);
-}
-
-function iniciarApp() {
-  try {
-    loadState();
-    initNavigation();
-    renderCamposDinamicos();
-    renderAll();
-    revisarAlertasYRecordatorios();
-  } catch (err) {
-    console.error('Error al renderizar vista inicial:', err);
-    const cont = document.getElementById('listaCitasDia');
-    if (cont) {
-      cont.innerHTML = '<p class="item-meta">No hay citas para esta fecha.</p>';
-    }
-  }
-
-  document.querySelectorAll('.phone-only').forEach((inp) => {
-    inp.addEventListener('input', () => {
-      inp.value = inp.value.replace(/\D+/g, '');
-    });
-  });
-
-  bindSafe('citaServicio', 'change', syncCitaServicioManual);
-  bindSafe('trabajoTipo', 'change', () => {
-    syncTrabajoTipoManual();
-    renderCamposDinamicos();
-  });
-  bindSafe('trabajoTipoManual', 'input', renderCamposDinamicos);
-
-  bindSafe('btnPrevMonth', 'click', () => {
-    state.calendarMonth -= 1;
-    if (state.calendarMonth < 0) {
-      state.calendarMonth = 11;
-      state.calendarYear -= 1;
-    }
-    buildExpandedCalendar();
-  });
-
-  bindSafe('btnNextMonth', 'click', () => {
-    state.calendarMonth += 1;
-    if (state.calendarMonth > 11) {
-      state.calendarMonth = 0;
-      state.calendarYear += 1;
-    }
-    buildExpandedCalendar();
-  });
-
-  bindSafe('btnToggleCalendar', 'click', () => {
-    const box = document.getElementById('calendarExpandBox');
-    if (box) box.classList.toggle('open');
-  });
-
-  bindSafe('btnIrHoy', 'click', () => {
-    const hoy = getTodayStr();
-    state.selectedDate = hoy;
-    const dt = new Date(`${hoy}T12:00:00`);
-    state.calendarYear = dt.getFullYear();
-    state.calendarMonth = dt.getMonth();
-    renderInicio();
-  });
-
-  bindSafe('fabNuevaCita', 'click', abrirNuevaCita);
-  bindSafe('cerrarModalCita', 'click', () => {
-    const m = document.getElementById('modalCita');
-    if (m) m.classList.remove('open');
-  });
-
-  bindSafe('btnInlineNuevoCliente', 'click', () => {
-    const box = document.getElementById('inlineNuevoClienteBox');
-    if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
-  });
-
-  bindSafe('btnGuardarInlineCliente', 'click', handleGuardarInlineCliente);
-  bindSafe('formCita', 'submit', handleCitaSubmit);
-
-  bindSafe('btnAbrirNuevoCliente', 'click', abrirNuevoClienteModal);
-  bindSafe('cerrarModalCliente', 'click', () => {
-    const m = document.getElementById('modalCliente');
-    if (m) m.classList.remove('open');
-  });
-  bindSafe('formCliente', 'submit', handleClienteSubmit);
-
-  bindSafe('cerrarModalTrabajo', 'click', () => {
-    const m = document.getElementById('modalTrabajo');
-    if (m) m.classList.remove('open');
-  });
-  bindSafe('formTrabajo', 'submit', handleTrabajoSubmit);
-
-  bindSafe('buscarClienteInput', 'input', renderClientes);
-  bindSafe('btnSyncNow', 'click', sincronizarConGoogle);
-
-  bindSafe('syncStatusBtn', 'click', () => {
-    state.isOnline = !state.isOnline;
-    updateConnectionBadge();
-    if (state.isOnline) sincronizarConGoogle();
-  });
-
-  window.addEventListener('online', () => {
-    state.isOnline = true;
-    updateConnectionBadge();
-    sincronizarConGoogle();
-  });
-
-  window.addEventListener('offline', () => {
-    state.isOnline = false;
-    updateConnectionBadge();
-  });
-
-  document.addEventListener('click', () => {
-    closeAllMenus();
-  });
-
-  setInterval(() => {
-    revisarAlertasYRecordatorios();
-    renderLastSyncBadge();
-  }, 60000);
-
-  if (state.isOnline) sincronizarConGoogle();
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', iniciarApp);
-} else {
-  iniciarApp();
-}
+  const fab = document.getElementById('fab
