@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dogsultorias-egw-v20';
+const CACHE_NAME = 'dogsultorias-egw-v15';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

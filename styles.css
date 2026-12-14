@@ -717,12 +717,3 @@ h1, h2, h3, h4, .font-display {
   font-weight: 800;
   background-color: #FFF9F8;
 }
-
-.dot-seguimiento {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background-color: #2563eb;
-  display: inline-block;
-}
-
