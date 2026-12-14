@@ -1,6 +1,6 @@
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
-  STORAGE_KEY: 'dogsultorias_egw_v16_state'
+  STORAGE_KEY: 'dogsultorias_egw_v17_state'
 };
 
 const SERVICIOS_CONOCIDOS = [
@@ -612,6 +612,7 @@ function renderCitasDia() {
   citasDia.forEach((c) => {
     const yaInicio = citaYaInicio(c);
     const trabajoVinculado = state.trabajos.find((t) => String(t.cita_id) === String(c.id));
+    const servicioMostrado = trabajoVinculado?.tipo_trabajo || c.tipo_trabajo;
     const trabajoCargado = Boolean(trabajoVinculado);
     const alertasTxt = Array.isArray(c.alertas_horas) && c.alertas_horas.length
       ? `Alertas: ${c.alertas_horas.join('h, ')}h`
@@ -625,7 +626,7 @@ function renderCitasDia() {
 
     const infoDiv = document.createElement('div');
     infoDiv.innerHTML = `
-      <div class="item-title">${c.cliente_estancia} — ${c.tipo_trabajo}</div>
+      <div class="item-title">${c.cliente_estancia} — ${servicioMostrado}</div>
       <div class="item-meta">${c.hora_inicio} a ${c.hora_fin} ${c.dueno ? `· Dueño/a: ${c.dueno}` : ''} ${c.notas ? `· ${c.notas}` : ''}</div>
       ${alertasTxt ? `<div class="item-meta">${alertasTxt}</div>` : ''}
       ${c.alerta_personalizada ? `<div class="item-meta">Alerta personalizada: ${String(c.alerta_personalizada).replace('T', ' ')}</div>` : ''}
@@ -1515,11 +1516,14 @@ function handleTrabajoSubmit(e) {
     });
   }
 
-  if (citaIdx !== -1 && state.citas[citaIdx].tipo_trabajo !== tipo) {
+  if (citaIdx !== -1) {
     state.citas[citaIdx] = Object.assign({}, state.citas[citaIdx], {
       tipo_trabajo: tipo,
       estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
     });
+    if (state.citas[citaIdx].fecha) {
+      state.selectedDate = state.citas[citaIdx].fecha;
+    }
   }
 
   state.selectedClientId = clienteId;
