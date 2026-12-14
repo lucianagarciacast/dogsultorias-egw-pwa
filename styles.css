@@ -11,7 +11,6 @@
   --border: #E5E7EB;
   --success: #16A34A;
   --warning: #D97706;
-  --seguimiento: #2563EB;
   --nav-height: 72px;
 }
 
@@ -113,6 +112,12 @@ h1, h2, h3, h4, .font-display {
   background-color: var(--coral);
 }
 
+.sync-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .sync-btn {
   background-color: var(--coral);
   color: var(--white);
@@ -129,6 +134,24 @@ h1, h2, h3, h4, .font-display {
   background-color: var(--coral-dark);
 }
 
+.spinner {
+  display: none;
+  width: 15px;
+  height: 15px;
+  border: 2.5px solid rgba(255, 255, 255, 0.35);
+  border-top-color: var(--coral);
+  border-radius: 50%;
+  animation: spinAnim 0.75s linear infinite;
+}
+
+.spinner.active {
+  display: inline-block;
+}
+
+@keyframes spinAnim {
+  to { transform: rotate(360deg); }
+}
+
 .container {
   max-width: 1020px;
   margin: 0 auto;
@@ -143,7 +166,6 @@ h1, h2, h3, h4, .font-display {
   display: block;
 }
 
-/* Carrusel y calendario expandido */
 .day-strip-card {
   background: var(--white);
   border: 1px solid var(--border);
@@ -218,37 +240,22 @@ h1, h2, h3, h4, .font-display {
   justify-content: center;
 }
 
-.dot-cita,
 .dot-rojo {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--coral);
-  display: inline-block;
 }
 
-.dot-pendiente,
 .dot-amarillo {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--warning);
-  display: inline-block;
 }
 
-.dot-seguimiento {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--seguimiento);
-  display: inline-block;
-}
-
-.day-chip.active .dot-cita,
 .day-chip.active .dot-rojo,
-.day-chip.active .dot-pendiente,
-.day-chip.active .dot-amarillo,
-.day-chip.active .dot-seguimiento {
+.day-chip.active .dot-amarillo {
   background: var(--white);
 }
 
@@ -270,8 +277,7 @@ h1, h2, h3, h4, .font-display {
   margin-bottom: 10px;
 }
 
-.cal-month-title,
-.cal-month-label {
+.cal-month-title {
   font-family: 'Montserrat', sans-serif;
   font-size: 0.9rem;
   font-weight: 800;
@@ -319,16 +325,12 @@ h1, h2, h3, h4, .font-display {
   border-color: var(--coral);
 }
 
-.cal-day-btn.selected .dot-cita,
 .cal-day-btn.selected .dot-rojo,
-.cal-day-btn.selected .dot-pendiente,
-.cal-day-btn.selected .dot-amarillo,
-.cal-day-btn.selected .dot-seguimiento {
+.cal-day-btn.selected .dot-amarillo {
   background: var(--white);
 }
 
-.cal-legend,
-.calendar-legend {
+.cal-legend {
   display: flex;
   gap: 14px;
   font-size: 0.75rem;
@@ -337,14 +339,12 @@ h1, h2, h3, h4, .font-display {
   flex-wrap: wrap;
 }
 
-.cal-legend span,
-.legend-item {
+.cal-legend span {
   display: inline-flex;
   align-items: center;
   gap: 5px;
 }
 
-/* Tarjetas */
 .card {
   background-color: var(--white);
   border: 1px solid var(--border);
@@ -626,7 +626,7 @@ h1, h2, h3, h4, .font-display {
   border-radius: 10px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
   min-width: 170px;
-  z-index: 120;
+  z-index: 30;
   overflow: hidden;
 }
 
@@ -718,5 +718,11 @@ h1, h2, h3, h4, .font-display {
   background-color: #FFF9F8;
 }
 
-
+.dot-seguimiento {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #2563eb;
+  display: inline-block;
+}
 
