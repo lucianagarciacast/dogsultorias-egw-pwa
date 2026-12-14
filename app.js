@@ -1,7 +1,8 @@
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxJVUoelKT3tz2aEtKvcRXDWXxw6tXX6fen70Dpu0UQYyVeO8vjwQ8gtIVKY9XjW4nP/exec',
-  STORAGE_KEY: 'dogsultorias_egw_v20_state',
+  STORAGE_KEY: 'dogsultorias_egw_v21_state',
   PREVIOUS_STORAGE_KEYS: [
+    'dogsultorias_egw_v20_state',
     'dogsultorias_egw_v19_state',
     'dogsultorias_egw_v18_state',
     'dogsultorias_egw_v17_state',
@@ -185,8 +186,8 @@ function parsearRegistrosHistorial(textoPrevio) {
         const end = idx + 1 < matches.length ? matches[idx + 1].index : raw.length;
         const cuerpo = raw.slice(start, end).trim();
         const campos = cuerpo
-          .split(/\s*\|\s*|\s*·\s*/)
-          .map((c) => c.trim())
+          .split(/\s*\|\s*|\s*·\s*|\r?\n/)
+          .map((c) => c.replace(/^\s*-\s*/, '').trim())
           .filter(Boolean);
         return {
           numero: idx + 1,
@@ -202,7 +203,7 @@ function parsearRegistrosHistorial(textoPrevio) {
     .map((bloque, idx) => {
       const campos = bloque
         .split(/\s*\|\s*|\s*·\s*|\r?\n/)
-        .map((c) => c.trim())
+        .map((c) => c.replace(/^\s*-\s*/, '').trim())
         .filter(Boolean);
       return {
         numero: idx + 1,
@@ -263,6 +264,15 @@ let state = {
   sentAlerts: {}
 };
 
+function filtrarCitasNoEliminadas(listaCitas) {
+  const borradas = new Set(
+    (state.deleted?.citas || []).map((id) => String(id).trim()).filter(Boolean)
+  );
+  return (Array.isArray(listaCitas) ? listaCitas : []).filter(
+    (c) => !borradas.has(String(c.id || '').trim())
+  );
+}
+
 function normalizeRemoteCita(c) {
   let alertas = [];
   if (Array.isArray(c.alertas_horas)) {
@@ -319,12 +329,14 @@ function loadState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       state.lastSyncTimestamp = typeof parsed.lastSyncTimestamp === 'number' ? parsed.lastSyncTimestamp : null;
-      state.citas = (Array.isArray(parsed.citas) ? parsed.citas : []).map(normalizeRemoteCita);
+      state.deleted = parsed.deleted || { citas: [], clientes: [], trabajos: [] };
+      state.citas = filtrarCitasNoEliminadas(
+        (Array.isArray(parsed.citas) ? parsed.citas : []).map(normalizeRemoteCita)
+      );
       state.clientes = (Array.isArray(parsed.clientes) ? parsed.clientes : []).map((cl) =>
         Object.assign({}, cl, { id: String(cl.id || '') })
       );
       state.trabajos = (Array.isArray(parsed.trabajos) ? parsed.trabajos : []).map(normalizeRemoteTrabajo);
-      state.deleted = parsed.deleted || { citas: [], clientes: [], trabajos: [] };
       state.sentAlerts = parsed.sentAlerts || {};
 
       if (migradoDesdeAnterior) {
@@ -442,7 +454,7 @@ async function sincronizarConGoogle() {
             state.clientes = remote.clientes.map((cl) => Object.assign({}, cl, { id: String(cl.id || '') }));
           }
           if (Array.isArray(remote.citas) && (remote.citas.length > 0 || state.citas.length === 0)) {
-            state.citas = remote.citas.map(normalizeRemoteCita);
+            state.citas = filtrarCitasNoEliminadas(remote.citas.map(normalizeRemoteCita));
           }
           if (Array.isArray(remote.trabajos) && (remote.trabajos.length > 0 || state.trabajos.length === 0)) {
             state.trabajos = remote.trabajos.map(normalizeRemoteTrabajo);
@@ -758,7 +770,7 @@ function renderSeguimientosDia() {
     ${seguimientosDia
       .map(
         (t) => `
-          <div class="list-item" style="border-left:3px solid #2563eb;">
+          <div class="list-item" style="border-left:4px solid #2563eb;">
             <div class="item-title">Seguimiento de ${escapeHtml(t.tipo_trabajo)} con ${escapeHtml(t.cliente_estancia)}</div>
             <div class="item-meta">Fecha/hora: ${escapeHtml(formatSeguimientoFechaHora(t.recordatorio_seguimiento))} · Trabajo del ${escapeHtml(t.fecha)}</div>
           </div>
@@ -995,10 +1007,24 @@ function abrirEditarCita(citaId) {
 }
 
 function eliminarCita(citaId) {
+  const targetId = String(citaId || '').trim();
+  if (!targetId) return;
   if (!confirm('¿Estás seguro de que querés eliminar esta cita?')) return;
-  state.citas = state.citas.filter((c) => String(c.id) !== String(citaId));
-  state.deleted.citas = state.deleted.citas || [];
-  state.deleted.citas.push(String(citaId));
+
+  state.deleted.citas = Array.from(
+    new Set([...(state.deleted.citas || []).map((id) => String(id).trim()), targetId])
+  );
+  state.citas = state.citas.filter((c) => String(c.id || '').trim() !== targetId);
+
+  state.trabajos = state.trabajos.map((t) =>
+    String(t.cita_id || '').trim() === targetId
+      ? Object.assign({}, t, {
+          cita_id: '',
+          estado_sincronizacion: state.isOnline ? 'pendiente' : 'offline_pendiente'
+        })
+      : t
+  );
+
   saveState(true);
   if (state.isOnline) sincronizarConGoogle();
 }
@@ -1440,7 +1466,7 @@ function renderPerfilCliente() {
       ${seguimientosCliente
         .map(
           (t) => `
-            <div class="list-item" style="border-left:3px solid #2563eb;">
+            <div class="list-item" style="border-left:4px solid #2563eb;">
               <div class="item-title">Seguimiento de ${escapeHtml(t.tipo_trabajo)} con ${escapeHtml(t.cliente_estancia)}</div>
               <div class="item-meta">Fecha/hora: ${escapeHtml(formatSeguimientoFechaHora(t.recordatorio_seguimiento))}</div>
             </div>
